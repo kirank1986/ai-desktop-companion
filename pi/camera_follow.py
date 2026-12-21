@@ -1,4 +1,10 @@
-"""Face-follow — working v1 module (camera is required, not optional).
+"""Face-follow — optional camera add-on (not part of the v1 build).
+
+The v1 robot starts WITHOUT a camera. When one is fitted later
+(Pi Camera Module 3 + Pi Zero CSI cable, or any UVC USB webcam),
+run with ``python3 pi/main.py --camera`` and this module takes over
+the head. No rebuild needed — the code and the housing already
+support it (see README "Adding the camera later").
 
 Pipeline:
   camera frame (320x240) -> Haar face detection -> largest face

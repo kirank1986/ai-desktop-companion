@@ -11,6 +11,13 @@ rect exercises the capture/detect/track math with no camera.
 Usage:
     python3 checks/check_camera.py [--mock] [--frames N]
 Exit: 0 = PASS, 1 = FAIL.
+
+When the camera is disabled in config (the v1 default — no camera
+fitted, ``COMPANION_CAMERA_ENABLED`` unset), the check SKIPs instead
+of failing: there is nothing to test, and a missing camera is not a
+defect in the lite build. ``check_all.py`` reports it as SKIP.
+To exercise the camera logic without hardware, enable it first:
+``COMPANION_CAMERA_ENABLED=1 python3 checks/check_camera.py --mock``.
 """
 
 from __future__ import annotations
@@ -55,6 +62,17 @@ def main() -> int:
                        help="frames to capture (default 5)")
     args = parse_args("Check the camera and face detection", extra)
     chk = Check("camera", args.mock)
+
+    # v1 lite build: no camera fitted and none configured — skip, don't
+    # fail. The "STATUS: SKIP" line is how check_all.py knows this
+    # module was skipped rather than passed.
+    if not config.CAMERA_ENABLED:
+        chk.skip("camera disabled in config — v1 lite build has no camera",
+                 "fit a Pi Camera Module 3 + Zero CSI cable (or USB webcam) "
+                 "and set COMPANION_CAMERA_ENABLED=1, or run Chitty with "
+                 "--camera; see README 'Adding the camera later'")
+        print("STATUS: SKIP")
+        return chk.finish()
 
     if args.mock:
         frame = _synthetic_frame()

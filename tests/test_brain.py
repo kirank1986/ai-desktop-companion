@@ -64,6 +64,30 @@ def test_history_is_bounded():
     assert len(brain.history) <= 16
 
 
+def test_groq_is_default_llm_with_gemini_fallback():
+    from pi import config
+    assert config.LLM_BASE_URL == "https://api.groq.com/openai/v1"
+    assert config.LLM_MODEL == "llama-3.3-70b-versatile"
+    assert "generativelanguage.googleapis.com" in config.LLM_FALLBACK_BASE_URL
+    assert config.LLM_FALLBACK_MODEL == "gemini-2.0-flash"
+    # No key is hardcoded in the repo — both default to "" unless the
+    # environment provides one (see pi/config.py).
+
+
+def test_cloud_failure_falls_back_to_gemini():
+    # Groq down, Gemini up: the fallback answers and is reported.
+    def fn(base_url, payload):
+        from pi.brain import LLMError
+        if "groq" in base_url:
+            raise LLMError("simulated Groq outage")
+        return "Gemini says hello"
+
+    brain = Brain(mode="cloud", request_fn=fn)
+    reply = brain.reply("hello there")
+    assert brain.last_backend == "cloud-fallback"
+    assert "Gemini" in reply
+
+
 def test_cloud_failure_falls_back_to_rules():
     def failing_fn(base_url, payload):
         from pi.brain import LLMError

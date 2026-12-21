@@ -91,12 +91,30 @@ def test_preflight_mock_can_run():
 def test_main_lite_flag_parses():
     from pi.main import main, Companion
     assert main(["--preflight"]) in (0, 1)  # runs preflight, exits
+    # v1 default: lite on, camera off — plain Companion() starts
+    # voice-only with no camera.
+    c0 = Companion()
+    assert c0.lite is True
+    assert c0.camera_enabled is False
+    assert c0.face_fps == config.FACE_FPS_LITE
     c = Companion(lite=True)
     assert c.lite is True
     assert c.camera_enabled is False
     assert c.face_fps == config.FACE_FPS_LITE
     c2 = Companion(lite=False, no_camera=True)
     assert c2.camera_enabled is False
+    # --camera enables face-follow even though lite is the default.
+    c3 = Companion(camera=True)
+    assert c3.camera_enabled is True
+    # --no-camera always wins over --camera.
+    c4 = Companion(camera=True, no_camera=True)
+    assert c4.camera_enabled is False
+
+
+def test_v1_defaults_camera_off_lite_on():
+    # The v1 first build starts without a camera and in lite mode.
+    assert config.LITE_MODE is True
+    assert config.CAMERA_ENABLED is False
 
 
 def test_check_smooth_mock_passes():

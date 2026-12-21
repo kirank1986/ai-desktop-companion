@@ -12,17 +12,33 @@ import os
 #   "local" : llama.cpp server on your LAN (Pi 5 / Jetson / PC — NOT the
 #             Pi Zero 2 W itself; it cannot hold a smart LLM, see README)
 #   "rules" : rule-based fallback only (no network, no key)
-# The brain falls back automatically: cloud -> local (if configured) -> rules.
+# The brain falls back automatically: cloud (Groq) -> cloud-fallback
+# (Gemini) -> local (if configured) -> rules.
 # ---------------------------------------------------------------------------
 LLM_MODE = os.environ.get("COMPANION_LLM_MODE", "cloud")
 
-# Cloud LLM (OpenAI-compatible chat-completions endpoint). Any provider
-# that speaks this format works: OpenAI, Groq, OpenRouter, Gemini-compat.
+# Cloud LLM (OpenAI-compatible chat-completions endpoint). Default is
+# Groq — fastest free tier (~0.5 s per turn) with model
+# llama-3.3-70b-versatile. Any provider that speaks this format works:
+# OpenAI, Groq, OpenRouter, Gemini-compat.
 LLM_BASE_URL = os.environ.get(
-    "COMPANION_LLM_BASE_URL", "https://api.openai.com/v1"
+    "COMPANION_LLM_BASE_URL", "https://api.groq.com/openai/v1"
 )
-LLM_MODEL = os.environ.get("COMPANION_LLM_MODEL", "gpt-4o-mini")
+LLM_MODEL = os.environ.get("COMPANION_LLM_MODEL", "llama-3.3-70b-versatile")
 LLM_API_KEY = os.environ.get("COMPANION_LLM_API_KEY", "")  # never hardcode
+
+# Fallback cloud LLM, tried when the primary cloud call fails.
+# Default is Google Gemini (free tier) via its OpenAI-compatible
+# endpoint. Needs its own key (COMPANION_LLM_FALLBACK_API_KEY); if
+# unset, the fallback step is skipped and the chain goes to local/rules.
+LLM_FALLBACK_BASE_URL = os.environ.get(
+    "COMPANION_LLM_FALLBACK_BASE_URL",
+    "https://generativelanguage.googleapis.com/v1beta/openai/",
+)
+LLM_FALLBACK_MODEL = os.environ.get(
+    "COMPANION_LLM_FALLBACK_MODEL", "gemini-2.0-flash"
+)
+LLM_FALLBACK_API_KEY = os.environ.get("COMPANION_LLM_FALLBACK_API_KEY", "")
 LLM_TIMEOUT_S = float(os.environ.get("COMPANION_LLM_TIMEOUT_S", "15"))
 LLM_MAX_TOKENS = int(os.environ.get("COMPANION_LLM_MAX_TOKENS", "220"))
 LLM_TEMPERATURE = float(os.environ.get("COMPANION_LLM_TEMPERATURE", "0.7"))
@@ -70,10 +86,12 @@ PIPER_BINARY = os.environ.get("COMPANION_PIPER_BINARY", "piper")
 # ---------------------------------------------------------------------------
 # Smoothness / resource caps — Pi Zero 2 W (512 MB RAM, 4x Cortex-A53)
 # See README "Will it run smoothly?" for the measured budget.
-# LITE_MODE disables camera face-follow entirely (voice-only run):
-#   COMPANION_LITE_MODE=1  or  python3 pi/main.py --lite
+# LITE_MODE is ON by default in v1: the robot starts voice-only, no
+# camera face-follow, slower face animation — the smoothest + cheapest
+# first build. Set COMPANION_LITE_MODE=0 to run the full-speed face.
+# The camera is a separate, later add-on (see below).
 # ---------------------------------------------------------------------------
-LITE_MODE = os.environ.get("COMPANION_LITE_MODE", "0") in ("1", "true", "yes")
+LITE_MODE = os.environ.get("COMPANION_LITE_MODE", "1") in ("1", "true", "yes")
 # Whisper tiny pulls in torch (~300+ MB RAM) — never the default here.
 # It is only used if explicitly allowed; otherwise Vosk is forced.
 WHISPER_ALLOWED = os.environ.get("COMPANION_ALLOW_WHISPER", "0") in ("1", "true", "yes")
@@ -107,13 +125,21 @@ PAN_CENTER_DEG = 0
 TILT_CENTER_DEG = -8  # slight downward tilt looks at a seated person
 
 # ---------------------------------------------------------------------------
-# Camera face-follow (working v1 module — camera is required, not optional)
+# Camera face-follow — OPTIONAL add-on in v1, not part of the first build.
+# The v1 robot starts WITHOUT a camera (voice, OLED face, servos only).
+# To add one later: plug in a Pi Camera Module 3 + Pi Zero CSI cable
+# (30 cm) — or any UVC USB webcam — and run with
+#   python3 pi/main.py --camera
+# or set COMPANION_CAMERA_ENABLED=1. No rebuild needed: the code and the
+# housing (camera hole in head_front) already support it.
 # Preferred: Pi Camera Module 3 via Picamera2 (CSI ribbon).
 # Fallback: any UVC USB webcam via OpenCV (appears as /dev/video0).
 # The head follows the largest detected face at low resolution; the
 # follow loop pauses while listening/speaking so STT/TTS get the CPU.
 # ---------------------------------------------------------------------------
-CAMERA_ENABLED = True
+CAMERA_ENABLED = os.environ.get(
+    "COMPANION_CAMERA_ENABLED", "0"
+) in ("1", "true", "yes")
 CAMERA_SOURCE = "auto"  # "auto" | "picamera" | "usb"
 CAMERA_INDEX = 0        # USB webcam device index (/dev/video0)
 FRAME_WIDTH = 320       # low res on purpose: the Zero 2 W tracks at ~5 fps
@@ -128,6 +154,6 @@ FOLLOW_DEAD_ZONE_PX = 12
 # the head still moves smoothly (servos are slow by comparison).
 FOLLOW_DETECT_EVERY = int(os.environ.get("COMPANION_FOLLOW_DETECT_EVERY", "3"))
 FOLLOW_DETECT_WIDTH = 160  # detection resolution (rect scaled back up)
-# Lite mode follow fps (only used if lite keeps the camera on — by
-# default lite disables face-follow entirely, see main.py --lite).
+# Lite mode follow fps (only used when the camera is enabled with
+# --camera; the face still runs at the lite 6 fps in that case).
 FOLLOW_FPS_LITE = 3

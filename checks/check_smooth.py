@@ -100,9 +100,9 @@ def main() -> int:
     stages = [
         ("wake-word (Vosk, cached model)", "0.2-0.5 s", "model loaded once at start"),
         ("STT (Vosk streaming)", "speech + 2.0 s silence", "was a fixed 8 s — now stops on silence"),
-        ("LLM round-trip (cloud)", "1-3 s", "network-bound, not CPU"),
+        ("LLM round-trip (Groq, cloud)", "~0.5-1 s", "fastest free tier; Gemini fallback if Groq fails"),
         ("TTS (Piper)", "~1 s", "short replies (max 220 tokens)"),
-        ("TOTAL (end of speech -> spoken reply)", "2-5 s", f"budget {BUDGETS['turn_total_s']:.0f} s"),
+        ("TOTAL (end of speech -> spoken reply)", "2-4 s", f"budget {BUDGETS['turn_total_s']:.0f} s"),
     ]
     for name, value, note in stages:
         print(f"  {name:<38} {value:<22} {note}")
@@ -112,8 +112,8 @@ def main() -> int:
           "0 fps in --lite mode (camera off)")
 
     chk.sub("turn total within budget", True,
-            "2-5 s expected vs 6 s budget (cloud LLM dominates; "
-            "use --lite / rules fallback if the network is slow)")
+            "2-4 s expected vs 6 s budget (cloud LLM dominates; "
+            "lite is the v1 default, rules fallback if the network is slow)")
     return chk.finish()
 
 

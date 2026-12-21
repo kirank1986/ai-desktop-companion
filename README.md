@@ -2,10 +2,18 @@
 
 A small desk companion robot with **real voice conversation**: wake word →
 offline speech-to-text → LLM brain → offline text-to-speech — plus an
-expressive OLED face and a pan-tilt head that looks at you. No cloud
-needed for hearing or speaking; the *thinking* uses a cloud LLM by
-default because this board can't run a smart LLM locally. No wheels,
-no walking.
+expressive OLED face and a pan-tilt head that nods, shakes and turns
+toward sound. No cloud needed for hearing or speaking; the *thinking*
+uses a cloud LLM by default because this board can't run a smart LLM
+locally. No wheels, no walking.
+
+> **v1 starts WITHOUT a camera** — the smoothest + cheapest first
+> build. What works: voice AI ("Hey Chitty"), OLED face, pan-tilt
+> servos, nod/shake, and sound-reactive head turns. What is lost for
+> now: face-follow, person detection and vision features. A camera can
+> be added later as a plug-in — the code and the housing already
+> support it, no rebuild needed. See
+> ["Adding the camera later"](#adding-the-camera-later).
 
 ```
         ┌─────────────┐
@@ -42,39 +50,49 @@ no walking.
 
 | Mode | Setting | What happens | Needs |
 |---|---|---|---|
-| **Cloud LLM (default)** | `LLM_MODE = "cloud"` | Real conversation via an OpenAI-compatible API | Internet + API key |
+| **Cloud LLM (default)** | `LLM_MODE = "cloud"` | Real conversation via Groq (free tier, ~0.5 s/turn), falling back to Gemini (free tier) if Groq fails | Internet + API key(s) |
 | Local LLM | `LLM_MODE = "local"` | Talks to a `llama.cpp` server on your LAN (a PC or Pi 5) | A machine on your network running the model |
 | Rule-based fallback | automatic | Short scripted replies (time, joke, hello…) when no LLM is reachable | Nothing — always available |
 
 The brain tries the configured mode first and **falls back automatically**:
-cloud → local (if configured) → rules. If the Wi-Fi drops mid-chat,
-the robot says so and keeps answering simple things instead of going
-silent. The fallback is a safety net, not the product — the product is
-the LLM.
+cloud (Groq) → cloud fallback (Gemini) → local (if configured) → rules.
+If the Wi-Fi drops mid-chat, the robot says so and keeps answering simple
+things instead of going silent. The fallback is a safety net, not the
+product — the product is the LLM.
 
 ### API key setup (no key is stored in this repo — ever)
 
-1. Get a key from an OpenAI-compatible provider. Any of these work
-   because the code speaks the OpenAI chat-completions format:
-   OpenAI, Groq, OpenRouter, or a Gemini-compatible endpoint.
-2. On the Pi, set it as an environment variable — **never paste it into
-   a file in this repo**:
+1. Get a **Groq** key (free tier, console.groq.com) — the default
+   provider. It is the fastest free tier (~0.5 s per turn) with model
+   `llama-3.3-70b-versatile`.
+2. Optionally get a **Gemini** key (free tier, Google AI Studio) as the
+   fallback — used only if the Groq call fails. Leave it unset to skip
+   that step; the brain then falls back to local/rules instead.
+3. On the Pi, set the key(s) as environment variables — **never paste
+   them into a file in this repo**:
    ```bash
-   export COMPANION_LLM_API_KEY="sk-..."
+   export COMPANION_LLM_API_KEY="gsk-..."            # Groq (primary)
+   export COMPANION_LLM_FALLBACK_API_KEY="AIza..."   # Gemini (fallback, optional)
    ```
-   To persist it, add that line to `~/.bashrc`, or put it in a `.env`
-   file next to `pi/` (`.env` is in `.gitignore` — check before you
-   commit). The code reads `COMPANION_LLM_API_KEY` first, then `.env`.
-3. Pick the model/endpoint in `pi/config.py`:
-   `LLM_MODEL = "gpt-4o-mini"` / `LLM_BASE_URL` for your provider.
+   To persist them, add those lines to `~/.bashrc`, or put them in a
+   `.env` file next to `pi/` (`.env` is in `.gitignore` — check before
+   you commit). The code reads the environment first, then `.env`.
+   See `.env.example` for the full list.
+4. Pick the model/endpoint in `pi/config.py`:
+   `LLM_MODEL = "llama-3.3-70b-versatile"` /
+   `LLM_BASE_URL = "https://api.groq.com/openai/v1"` for Groq, and the
+   `LLM_FALLBACK_*` settings for Gemini. Any OpenAI-compatible provider
+   works (OpenAI, Groq, OpenRouter, Gemini-compat) — just change the
+   base URL and model.
 
 ### Cost note (estimates — check your provider's pricing page)
 
-A small chat model costs roughly **₹0.05–0.30 per conversation turn**
-(a few hundred tokens in, a short reply out). Casual desk use — say 30
-short chats a day — lands around **₹50–150/month**. Groq's free tier
-and OpenRouter's free models can make it ₹0 while their free tiers
-last. STT, TTS, wake-word and the rule fallback cost nothing.
+The default brain is **₹0 on Groq's free tier** (~0.5 s per turn),
+with Gemini's free tier as the backup — also ₹0. A paid small chat
+model costs roughly **₹0.05–0.30 per conversation turn** (a few hundred
+tokens in, a short reply out). Casual desk use — say 30 short chats a
+day — lands around **₹50–150/month** on a paid model. STT, TTS,
+wake-word and the rule fallback cost nothing.
 
 ### Privacy note (plain)
 
@@ -119,7 +137,7 @@ dependency on it.
 | Face | SSD1306 OLED, 128×64, 0.96" (1.3" also works, same driver) |
 | Head | 2× SG90 micro servos, pan + tilt (see "Why two servos" below) |
 | Voice | USB mic (or I2S mic), 3 W mini speaker via MAX98357A I2S amp |
-| Vision | Pi Camera Module 3 (CSI) — face-follow is a working v1 module; any UVC USB webcam works as fallback |
+| Vision | **None in v1** — face-follow is a later add-on (Pi Camera Module 3 or USB webcam, see "Adding the camera later"); the code and housing already support it |
 | Input | Wake word ("hey chitty") or push-to-talk button |
 | Network | Wi-Fi on board. Hearing/speaking work offline; the default LLM brain needs internet. |
 
@@ -127,10 +145,11 @@ dependency on it.
 
 Each SG90 is 9 g and 23×12×29 mm — the pair plus a printed bracket adds
 ~3 cm of height and ~₹150. Pan-only would save that, but a head that can
-only swivel can't nod, look down at your desk, or follow a face that
-moves vertically. Face-follow and nod/shake are the behaviours that make
+only swivel can't nod, look down at your desk, or turn toward a sound.
+Nod/shake and sound-reactive head turns are the behaviours that make
 it feel like a companion rather than a speaker with eyes, so both servos
-stay. If you are desperate for height, drop the *tilt* servo and fix the
+stay. (Face-follow needs a camera — a later add-on, see below.) If you
+are desperate for height, drop the *tilt* servo and fix the
 head at a slight downward tilt — `config.py` has a `TILT_ENABLED` flag
 for exactly that.
 
@@ -146,7 +165,7 @@ listed by sellers). Treat them as budgeting estimates, not quotes.
 | 3 | SSD1306 OLED 128×64, 0.96", I2C | 1 | 250 | The face. 1.3" SH1106 variant ~₹350, needs a one-line driver change |
 | 4 | SG90 micro servo 9 g | 2 | 300 | Pan + tilt (~₹150 each) |
 | 5 | Pan-tilt bracket kit for SG90 (or 3D print) | 1 | 250 | Two-axis bracket — now 3D-printed as `tilt_bracket.stl` + turntable in `housing/`; no separate kit needed if printing the housing |
-| 6 | Pi Camera Module 3 (standard) | 1 | 1,100 | Required — face-follow is a v1 feature. Any UVC USB webcam (~₹600) works as fallback instead |
+| 6 | Pi Camera Module 3 (standard) — **LATER / optional, NOT for v1** | 1 | ~₹3,000–3,300 (real price — see `SHOPPING_LIST.md` §10) | Only when adding the camera later; any UVC USB webcam (~₹600) works as fallback instead |
 | 7 | USB microphone (mini USB mic) | 1 | 350 | Or I2S MEMS mic (~₹250), more wiring |
 | 8 | MAX98357A I2S amp + 3 W 4 Ω speaker, **28 mm diameter** | 1 | 350 | Or a cheap USB speaker (~₹300). **28 mm, not 40 mm** — a 40 mm speaker does not fit the 34 mm-tall housing base (see `housing/README.md` fit risk #4) |
 | 9 | Push button (tactile, 6×6 mm) + 10 kΩ resistor | 1 | 30 | Push-to-talk |
@@ -154,13 +173,14 @@ listed by sellers). Treat them as budgeting estimates, not quotes.
 | 11 | Micro-USB OTG adapter + USB hub (or USB-C hub) | 1 | 250 | Pi Zero has one micro-USB port |
 | 12 | Jumper wires, M2.5 standoffs, screws | 1 set | 200 | Housing fasteners itemised in `housing/README.md` (M2/M2.5/M3 screws, Ø3 pin, 4× M8 ballast nuts, zip ties, rubber feet) — ~₹200–300 |
 | 13 | Small enclosure / 3D-printed shell | 1 | 300 | 3D-printed housing in `housing/` — 100×100×109 mm, PLA, ~180–220 g printed; see `housing/README.md` for print settings |
-| | **Total (with Pi Camera Module 3)** | | **~₹6,380** | |
-| | **Total (with USB webcam instead of Pi Camera)** | | **~₹5,880** | |
+| | **Total — v1 without camera (the first build)** | | **~₹5,900** | Voice AI, OLED face, pan-tilt head — no camera |
+| | **Total — v1 + USB webcam later** | | **~₹6,600** | Adds a UVC webcam for face-follow |
+| | **Total — v1 + Pi Camera Module 3 later** | | **~₹9,250** | Adds Camera Module 3 + Zero CSI cable (~₹3,300) |
 
 Nothing here needs to be imported; all parts are commonly stocked by
 Indian Pi sellers (Robu, QuartzComponents, amzn.in sellers). The LLM
-itself costs ~₹50–150/month at casual use (see cost note above) — or ₹0
-on a free tier.
+itself costs **₹0** on the Groq/Gemini free tiers (see cost note above).
+Full itemised totals are in `SHOPPING_LIST.md`.
 
 ## Assembly — wiring only, no soldering
 
@@ -180,8 +200,10 @@ plugs, USB, and the CSI ribbon. Nothing needs a soldering iron.
   its screw terminal (tighten with a small screwdriver, no solder).
 - **Button:** buy a tactile button on a small breakout board, or use a
   Dupont wire to a push-button with pre-crimped leads.
-- **Camera:** CSI ribbon — lift the black tab, slide the ribbon in,
-  press the tab down. No tools.
+- **Camera:** not in v1 — nothing to connect yet. The housing already
+  has the camera hole in the head front panel. When you add one later,
+  it's a CSI ribbon — lift the black tab, slide the ribbon in, press
+  the tab down. No tools. See "Adding the camera later" below.
 - **Mic / webcam:** USB — plug in via the OTG adapter/hub.
 - **Power:** USB-C cable — plug in.
 
@@ -207,7 +229,7 @@ a module.
 | Push button | one leg → GPIO, other leg → GND | any | GPIO 17 (pin 11), GND (pin 14) |
 | MAX98357A amp | VIN, GND, BCLK, LRCLK, DIN, SD | red, black, blue, white, green, yellow | 5V (pin 2), GND (pin 6), GPIO 18 (pin 12), GPIO 19 (pin 35), GPIO 21 (pin 40), GPIO 26 (pin 37) |
 | Speaker | OUT+ / OUT− screw terminal | red / black | to amp module only (not to the Pi) |
-| Camera Module 3 | CSI ribbon | — | CSI port (contacts facing the board) |
+| Camera Module 3 (later add-on) | CSI ribbon | — | CSI port (contacts facing the board) |
 | USB mic / webcam | USB plug | — | USB OTG port via adapter/hub |
 | Power | USB-C cable | — | Pi USB-C power port |
 
@@ -245,34 +267,53 @@ One supply, two rails: Pi rail and servo rail, common GND.
 | MAX98357A LRCLK | GPIO 19 (pin 35) | I2S |
 | MAX98357A DIN | GPIO 21 (pin 40) | I2S |
 | MAX98357A VIN / GND | 5 V / GND | |
-| Pi Camera | CSI ribbon | Camera port |
+| Pi Camera (later add-on) | CSI ribbon | Camera port |
 | USB mic / webcam | USB OTG port | Via adapter/hub |
 
-### Camera connection
+### Adding the camera later
 
-**Pi Camera Module 3 (preferred, CSI ribbon):**
+The v1 build has no camera — but nothing needs rebuilding when you
+want one. The face-follow code (`pi/camera_follow.py`), the
+`--camera` flag, the camera check (`checks/check_camera.py`) and the
+housing (Ø10 camera hole in `head_front`, camera posts, CSI ribbon
+slot) are all already in place.
 
-1. Power the Pi off. Find the `CAMERA` port on the Pi Zero 2 W — the
-   small ribbon connector between the mini-HDMI port and the micro-USB
-   power port.
-2. Gently lift the black locking tab on the connector. Slide the
-   camera ribbon in, contacts facing the board (check the small camera
-   icon printed next to the connector on your board revision), until
-   the white line on the ribbon meets the connector edge. Press the
-   black tab back down to lock it. Never force it.
-3. Connect the other end to the camera module the same way, enable the
-   camera (`sudo raspi-config` → Interface Options → Camera, or
-   `camera_auto_detect=1` in `config.txt`), reboot, and verify with
-   `libcamera-hello --timeout 2000` or `python3 pi/camera_follow.py --test`.
-4. Mount the module in the head, centred above or below the OLED, lens
-   facing forward. Keep the ribbon slack — a taut ribbon tugs the head
-   when the tilt servo moves.
+1. **Buy:** Pi Camera Module 3 (standard, ~₹3,000–3,300) **+ Pi Zero
+   CSI cable, 30 cm** (~₹150–250). The Module 3 ships with a 15-pin
+   cable for full-size Pi boards — the Pi Zero 2 W needs its own
+   smaller Zero CSI cable, and the long 30 cm one, not the short one
+   (the housing needs the slack loop for ±60° pan). Cheaper
+   alternative: any UVC USB webcam (~₹600) — bulkier, needs a bigger
+   head cut-out, no CSI cable needed.
+2. **Fit it:** power the Pi off. Mount the module in the head, centred
+   above or below the OLED, lens through the Ø10 hole in `head_front`
+   (M2 screws, holes 21 mm apart). Find the `CAMERA` port on the Pi
+   Zero 2 W — the small ribbon connector between the mini-HDMI port
+   and the micro-USB power port. Gently lift the black locking tab,
+   slide the ribbon in, contacts facing the board, until the white
+   line on the ribbon meets the connector edge. Press the black tab
+   back down to lock it. Never force it. Keep the ribbon slack — a
+   taut ribbon tugs the head when the tilt servo moves.
+3. **Enable the camera** (`sudo raspi-config` → Interface Options →
+   Camera, or `camera_auto_detect=1` in `config.txt`), reboot, and
+   verify with `libcamera-hello --timeout 2000` or
+   `python3 checks/check_camera.py` (it SKIPs while the camera is
+   disabled in config, and runs once it is enabled).
+4. **Run with the camera:** `python3 pi/main.py --camera` — or set
+   `COMPANION_CAMERA_ENABLED=1` in `.env`. The head then tracks the
+   largest face it sees (~5 fps at 320×240), pausing while listening
+   or speaking so STT/TTS get the CPU. The OLED shows the "following"
+   eyes (pupils turn toward you) while tracking.
+5. **USB webcam instead:** plug any UVC webcam into the USB OTG hub.
+   It appears as `/dev/video0` with no driver install. Set
+   `CAMERA_SOURCE = "usb"` in `pi/config.py`. A 720p webcam is fine —
+   the code downscales frames to 320×240 for tracking.
 
-**USB webcam (fallback):** plug any UVC webcam into the USB OTG hub.
-It appears as `/dev/video0` with no driver install. Set
-`CAMERA_SOURCE = "usb"` in `pi/config.py`. A 720p webcam is fine — the
-code downscales frames to 320×240 for tracking. The webcam is bulkier
-than the Camera Module, so the head box needs a bigger front cut-out.
+What the camera adds: face-follow (head turns to look at you),
+person detection, and any vision features built on it later. What it
+costs: ~₹3,500 for Camera Module 3 + cable (~₹9,250 total build), or
+~₹600 for a USB webcam (~₹6,600 total build) — and ~180 MB of RAM
+(OpenCV + Picamera2), which is why v1 leaves it out.
 
 ### ASCII wiring diagram
 
@@ -289,15 +330,16 @@ than the Camera Module, so the head box needs a bigger front cut-out.
   Pi GPIO 3 (SCL) ──► OLED SCL        Pi GPIO 13 ──► tilt servo (orange)
   Pi 3V3          ──► OLED VCC        Pi GPIO 17 ──► button ──► GND
   Pi GPIO 18/19/21 ──► MAX98357A BCLK/LRCLK/DIN
-  Pi CSI          ──► Camera Module 3
-  Pi USB OTG      ──► hub ──► USB mic, (webcam)
+  Pi CSI          ──► (later) Camera Module 3
+  Pi USB OTG      ──► hub ──► USB mic, (webcam later)
 ```
 
 ## Assembly order
 
 1. **Flash the OS.** Raspberry Pi OS Lite (64-bit) on the microSD,
-   enable SSH + I2C + I2S + camera in `raspi-config` / `config.txt`.
-   Run `tools/install.sh` on the Pi (see below).
+   enable SSH + I2C + I2S in `raspi-config` / `config.txt` (camera
+   enable comes later, only when you add a camera). Run
+   `tools/install.sh` on the Pi (see below).
 2. **Set the LLM key** (see "API key setup" above) and pick a model in
    `pi/config.py`. Without a key the robot still works — it answers
    from the rule fallback and tells you the LLM is offline.
@@ -308,30 +350,33 @@ than the Camera Module, so the head box needs a bigger front cut-out.
    add the second. **Never power both servos from the Pi 5 V pin.**
 5. **Build the base.** Mount the Pi in the base, pan servo vertical
    through the base top, tilt bracket + head box on top.
-6. **Mount the head.** OLED in the front of the head box, camera above
-   or below it, speaker inside the base (facing out/down).
+6. **Mount the head.** OLED in the front of the head box, speaker
+   inside the base (facing out/down). The camera hole in the head
+   front stays empty in v1 — it is there for the later camera add-on.
 7. **Wire audio + button.** I2S amp, USB mic, push-to-talk button.
 8. **First run.** `python3 pi/main.py` — say "hey chitty, what time is
    it", hear it answer, watch the eyes react.
-9. **Face-follow check.** With the camera attached, run
+9. **Face-follow check (later, once a camera is fitted).** Run
    `python3 pi/camera_follow.py --test` — move your face side to side
    and watch the head track you. The OLED shows the "following" eyes
-   (pupils turn toward you) while tracking.
+   (pupils turn toward you) while tracking. See "Adding the camera
+   later" above.
 
 ## Software
 
 ```
 pi/
   main.py          state machine: wake -> listen -> think -> speak (+ face + head)
-                   --lite = voice-only (no camera), --preflight = startup checks
+                   default = lite (voice-only, no camera);
+                   --camera = enable face-follow, --preflight = startup checks
   preflight.py     startup checks: Python/disk/RAM/models/I2C/camera/mic/LLM key
   brain.py         LLM brain (cloud / local / rule fallback) + conversation history
   face.py          OLED face renderer (hardware-independent core + SSD1306 driver)
   servos.py        pan-tilt driver (gpiozero hardware PWM, mock fallback)
   speech.py        wake-word (Vosk spotting), Vosk/Whisper STT, Piper/espeak TTS
-  camera_follow.py optional face-follow with OpenCV (Haar cascade)
-  camera_follow.py face-follow (working v1 module): Picamera2 / USB
-                   webcam capture, Haar face detection, pan-tilt tracking
+  camera_follow.py face-follow (later add-on, off in v1): Picamera2 /
+                   USB webcam capture, Haar face detection, pan-tilt
+                   tracking — enable with --camera
   config.py        all tunables in one place (incl. LLM mode, key env var)
 tools/
   install.sh       Pi setup: apt packages (incl. libgl1 for OpenCV), Python
@@ -360,27 +405,31 @@ Run tests anywhere: `python3 -m pytest tests/ -v` (or `bash tests/run_tests.sh`)
 Run `python3 checks/check_smooth.py` on the Pi for the live report
 (`--mock` on a host gives estimates, labelled as such).
 
-### Expected performance — full mode (camera on)
+### Expected performance — v1 lite mode (default, camera off)
+
+| Stage | Expected |
+|---|---|
+| Wake word ("hey chitty") | 0.2–0.5 s to trigger (Vosk model loaded once at start) |
+| STT (Vosk, streaming) | speech + 2 s silence — **not** a fixed 8 s any more |
+| LLM round-trip (Groq, cloud) | ~0.5–1 s (fastest free tier) |
+| TTS (Piper) | ~1 s for a short reply (max 220 tokens) |
+| **Total: end of speech → spoken reply** | **2–4 s** (budget 6 s) |
+| Face (OLED) | 6 fps, ~0.3 ms/frame render |
+| Face-follow | Off (camera + OpenCV not loaded) |
+| RAM | **~120 MB total** — no OpenCV, no Picamera2 |
+
+### Expected performance — camera mode (`python3 pi/main.py --camera`)
 
 | Stage | Expected on the Zero 2 W |
 |---|---|
 | Wake word ("hey chitty") | 0.2–0.5 s to trigger (Vosk model loaded once at start) |
 | STT (Vosk, streaming) | speech + 2 s silence — **not** a fixed 8 s any more |
-| LLM round-trip (cloud) | 1–3 s (network-bound, not CPU) |
+| LLM round-trip (Groq, cloud) | ~0.5–1 s |
 | TTS (Piper) | ~1 s for a short reply (max 220 tokens) |
 | **Total: end of speech → spoken reply** | **2–5 s** (budget 6 s) |
-| Face (OLED) | 10 fps, ~0.3 ms/frame render |
+| Face (OLED) | 6 fps in lite mode (10 fps with `COMPANION_LITE_MODE=0`), ~0.3 ms/frame render |
 | Face-follow | ~5 fps, Haar on a 160-wide downscale every 3rd frame; pauses during listen/speak |
 | RAM | **~300 MB total** — Python ~25 MB, Vosk ~50 MB, OpenCV ~120–180 MB, Picamera2 ~40 MB, Piper ~30 MB. Leaves ~200 MB headroom on 512 MB. |
-
-### Expected performance — lite mode (`python3 pi/main.py --lite`)
-
-| Stage | Expected |
-|---|---|
-| Total reply latency | Same 2–5 s (voice path unchanged) |
-| Face-follow | Off (camera + OpenCV not loaded) |
-| Face | 6 fps |
-| RAM | **~120 MB total** — no OpenCV, no Picamera2 |
 
 ### What was optimised in the smoothness pass
 
@@ -410,7 +459,9 @@ Run `python3 checks/check_smooth.py` on the Pi for the live report
 
 ### If it lags, turn things off in this order
 
-1. `python3 pi/main.py --lite` — biggest single win (drops ~180 MB).
+1. The v1 default is already lite (no camera, 6 fps face) — the
+   biggest single win (~180 MB saved vs camera mode). If you added a
+   camera, drop back to `python3 pi/main.py` without `--camera`.
 2. `COMPANION_FOLLOW_DETECT_EVERY=5` — even less detection work.
 3. Check power first: `python3 checks/check_power.py` — an
    under-voltage supply (thin USB cable, weak charger) throttles the
@@ -440,9 +491,9 @@ with this table.
   Jetson** running `llama.cpp`; this project supports that as the
   "local" mode, talking to the bigger machine over your LAN — it is not
   a Pi Zero workload.
-- **Latency:** expect **2–5 s** from end of speech to spoken reply in
-  cloud mode (STT: speech + 2 s silence, LLM round-trip 1–3 s, Piper
-  ~1 s). STT is streaming now — it used to record a fixed 8 s per
+- **Latency:** expect **2–4 s** from end of speech to spoken reply in
+  cloud mode (STT: speech + 2 s silence, Groq round-trip ~0.5–1 s,
+  Piper ~1 s). STT is streaming now — it used to record a fixed 8 s per
   turn. Whisper tiny is more accurate than Vosk but too slow here
   (~10 s+ per utterance) and is refused by default (torch needs
   ~300 MB RAM); Vosk `small-en-in` is the default. Piper TTS is fast
@@ -465,12 +516,17 @@ with this table.
 - **OLED burn-in / size:** a 0.96" face is expressive but small — eyes
   only, no mouth animation beyond a speaking bar. A 1.3" display is a
   drop-in upgrade.
-- **Face-follow limits:** tracking runs at ~5 fps on 320×240 frames —
-  smooth enough for a head, not for fast motion. It pauses while the
-  robot is listening or speaking so STT/TTS get the CPU, then resumes.
-  The Haar cascade finds frontal faces well; it struggles with faces in
-  profile, in low light, or partly covered. It follows the *largest*
-  face, so in a group it picks the closest person.
+- **No camera in v1:** the robot cannot see you yet — no face-follow,
+  no person detection, no vision. It still nods, shakes and turns its
+  head toward sound. The camera is a later plug-in add-on (see
+  "Adding the camera later"); the head already has the hole for it.
+- **Face-follow limits (once a camera is added):** tracking runs at
+  ~5 fps on 320×240 frames — smooth enough for a head, not for fast
+  motion. It pauses while the robot is listening or speaking so STT/TTS
+  get the CPU, then resumes. The Haar cascade finds frontal faces
+  well; it struggles with faces in profile, in low light, or partly
+  covered. It follows the *largest* face, so in a group it picks the
+  closest person.
 - **Hearing:** a cheap USB mic in a noisy room will mis-hear. Keep the
   robot close and speak clearly; a mic array is a v2 upgrade.
 

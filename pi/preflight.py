@@ -65,17 +65,29 @@ def run_preflight(mock: bool = False) -> dict:
                          "whisper needs COMPANION_ALLOW_WHISPER=1 on Pi Zero 2 W" if config.STT_ENGINE == "whisper" and not config.WHISPER_ALLOWED else config.STT_ENGINE))
 
     # Hardware (mock = pretend present; on the Pi these are real probes).
+    # Camera: v1 has no camera by design — when it is disabled in config
+    # it is not a miss at all, just the lite build. Only probe the device
+    # when the camera is actually enabled.
+    camera_ok = True
+    camera_detail = ("disabled in config — v1 lite build, no camera "
+                     "(add --camera to enable)")
+    if config.CAMERA_ENABLED:
+        if mock:
+            camera_detail = "mock: Picamera2"
+        else:
+            camera_ok = os.path.exists("/dev/video0") or os.path.exists("/dev/media0")
+            camera_detail = ("/dev/video0 present" if os.path.exists("/dev/video0")
+                             else "no camera device — check CSI ribbon / camera_auto_detect=1")
     if mock:
         checks += [_check("oled-i2c", True, "mock: SSD1306 at 0x3C"),
-                   _check("camera", True, "mock: Picamera2"),
+                   _check("camera", camera_ok, camera_detail),
                    _check("mic", True, "mock: USB mic"),
                    _check("servos", True, "mock: GPIO 12/13 PWM"),
                    _check("i2s-speaker", True, "mock: MAX98357A")]
     else:
         checks.append(_check("oled-i2c", os.path.exists("/dev/i2c-1"),
                              "I2C enabled" if os.path.exists("/dev/i2c-1") else "run raspi-config: enable I2C, then reboot"))
-        checks.append(_check("camera", os.path.exists("/dev/video0") or os.path.exists("/dev/media0"),
-                             "/dev/video0 present" if os.path.exists("/dev/video0") else "no camera device — check CSI ribbon / camera_auto_detect=1"))
+        checks.append(_check("camera", camera_ok, camera_detail))
         mic = shutil.which("arecord") is not None
         checks.append(_check("mic-tools", mic, "arecord present" if mic else "install alsa-utils"))
         checks.append(_check("servos", True, "GPIO 12/13 — verified at runtime, watch for jitter (see check_power)"))

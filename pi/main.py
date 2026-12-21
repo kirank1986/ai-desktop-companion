@@ -1,7 +1,7 @@
 """Main loop — wake -> listen -> think -> speak, with face + head.
 
 States (shown on the OLED):
-  idle       blinking eyes, face-follow tracking when a face is visible
+  idle       blinking eyes (face-follow tracking only with --camera)
   listening  listening eyes, head holds still (mic is live)
   thinking   thinking eyes while the LLM answers
   speaking   speaking mouth, gentle nod on long replies
@@ -11,9 +11,13 @@ Face-follow pauses during listening/speaking so STT/TTS get the CPU
 (the Pi Zero 2 W can't do all three at once comfortably).
 
 Run on the Pi:  ``python3 pi/main.py``
-                ``python3 pi/main.py --lite``  (voice-only: no camera
-                face-follow, slower face — smoothest on the Zero 2 W)
-                ``python3 pi/main.py --no-camera`` (same, explicit)
+                (v1 default: lite mode — voice-only, NO camera.
+                The camera is a later add-on; see README.)
+                ``python3 pi/main.py --camera``  (enable face-follow
+                once a camera is fitted — Pi Camera Module 3 or USB
+                webcam; no rebuild needed)
+                ``python3 pi/main.py --no-camera`` (same as default,
+                explicit)
 Host demo (no hardware — type instead of talking):
                 ``python3 pi/main.py --text-demo``
 """
@@ -47,11 +51,16 @@ except ImportError:  # run as a script: python3 pi/main.py
 
 
 class Companion:
-    def __init__(self, lite: bool = False, no_camera: bool = False):
+    def __init__(self, lite: bool = False, no_camera: bool = False,
+                 camera: bool = False):
         self.lite = lite or config.LITE_MODE
-        # Lite mode: no face-follow (the biggest CPU/RAM hog — OpenCV
-        # alone is ~120-180 MB). Voice, face and servos keep working.
-        self.camera_enabled = config.CAMERA_ENABLED and not self.lite and not no_camera
+        # v1 default: NO camera — voice, face and servos only (lite
+        # mode is on by default, and the camera is off by default).
+        # Face-follow runs only when explicitly enabled: --camera on
+        # the command line or COMPANION_CAMERA_ENABLED=1 in config.
+        # --no-camera always wins over --camera.
+        self.camera_enabled = (camera or config.CAMERA_ENABLED) \
+            and not no_camera
         self.face_fps = config.FACE_FPS_LITE if self.lite else config.FACE_FPS
         self.brain = Brain()
         self.face = OledFace()
@@ -170,9 +179,14 @@ class Companion:
         if report["degraded"]:
             print("Running degraded — see above. Voice still works; "
                   "missing modules are skipped, not fatal.")
-        if self.lite:
-            print("[mode] LITE — voice-only, no camera face-follow, "
-                  f"face at {self.face_fps} fps. Smoothest on the Zero 2 W.")
+        if self.camera_enabled:
+            print("[mode] CAMERA — face-follow on, "
+                  f"face at {self.face_fps} fps. "
+                  "Head tracks the largest face it sees.")
+        elif self.lite:
+            print("[mode] LITE (v1 default) — voice-only, no camera, "
+                  f"face at {self.face_fps} fps. Smoothest on the Zero 2 W. "
+                  "Add a camera later with --camera (see README).")
         print("Chitty is awake. Say 'hey chitty' or press the button.")
         print(f"Brain mode: {config.LLM_MODE} "
               f"(model {config.LLM_MODEL}, backend: {self.brain.last_backend})")
@@ -271,10 +285,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="host demo: typed chat, PNG face frames")
     parser.add_argument("--lite", "--low-power", dest="lite",
                         action="store_true",
-                        help="voice-only: no camera face-follow, slower "
-                             "face — smoothest on the Pi Zero 2 W")
+                        help="slower face animation — on by default in v1 "
+                             "(see config.LITE_MODE); keeps the voice path "
+                             "smoothest on the Pi Zero 2 W")
+    parser.add_argument("--camera", action="store_true",
+                        help="enable camera face-follow (Pi Camera Module 3 "
+                             "or USB webcam must be fitted; off by default "
+                             "in v1 — see README 'Adding the camera later')")
     parser.add_argument("--no-camera", action="store_true",
-                        help="disable camera face-follow (voice + face only)")
+                        help="disable camera face-follow (voice + face only) "
+                             "— the v1 default, explicit")
     parser.add_argument("--preflight", action="store_true",
                         help="run the startup checks and exit")
     args = parser.parse_args(argv)
@@ -285,7 +305,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.text_demo:
         text_demo()
         return 0
-    Companion(lite=args.lite, no_camera=args.no_camera).run()
+    Companion(lite=args.lite, no_camera=args.no_camera,
+              camera=args.camera).run()
     return 0
 
 

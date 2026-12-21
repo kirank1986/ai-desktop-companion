@@ -1,7 +1,8 @@
 # Shopping list — Chitty, compact desktop companion robot (exhaustive)
 
 **Robot:** Chitty — Pi Zero 2 W, real voice AI ("Hey Chitty"), SSD1306 OLED
-face, pan-tilt head, Pi Camera Module 3 face-follow.
+face, pan-tilt head. **v1 has NO camera** — voice, face and servos only;
+the camera (Pi Camera Module 3 or USB webcam) is a later add-on, §5.
 **Repo:** `kirank1986/ai-desktop-companion` · **Project folder:**
 `desktop-companion-robot-compact/`
 
@@ -21,10 +22,11 @@ range below shows both and §10 explains the correction.**
 to have, robot works without it · `Spare` = buy now so a broken part
 does not stop the build.
 
-**Order in this order:** (1) Pi Zero 2 W + Camera Module 3 first — both
-go out of stock fastest; (2) small parts in one Robu/Evelta cart;
-(3) HAT PCB **last, and only after the final Gerbers are in `pcb/`**
-— the PCB in the repo now is a draft, not ERC/DRC-checked (see §7).
+**Order in this order:** (1) Pi Zero 2 W first — it goes out of stock
+fastest; (2) small parts in one Robu/Evelta cart; (3) HAT PCB **last,
+and only after the final Gerbers are in `pcb/`** — the PCB in the repo
+now is a draft, not ERC/DRC-checked (see §7). **Do NOT order the
+camera now** — §5 is a later add-on, not part of the v1 build.
 
 ---
 
@@ -80,13 +82,21 @@ On the HAT, JP1 must be on 1–2 (servo from USB-C).
 | 4.5 | (Optional) USB speaker, cheap — alternative to 4.2 + 4.3, not in addition | 1 | Optional (alternative) | ~300 | Amazon India |
 | 4.6 | (Optional) I2S MEMS microphone — alternative to the USB mic 4.1, more wiring, not in addition | 1 | Optional (alternative) | ~250 | Robu |
 
-## 5. Vision — camera (required, not optional)
+## 5. Vision — camera (LATER / optional, NOT for v1)
+
+**Do not buy these for the v1 build.** The v1 robot starts without a
+camera — voice AI, OLED face and pan-tilt head only. The camera is a
+plug-in add-on for later: the code (`pi/camera_follow.py`, `--camera`
+flag), the camera check and the housing (Ø10 camera hole in
+`head_front`) already support it, so no rebuild is needed. When you
+are ready, buy 5.1 + 5.2 together (or 5.3 instead) and follow README
+"Adding the camera later".
 
 | # | Item — exact spec | Qty | Priority | Est. ₹ | Where to order |
 |---|---|---|---|---|---|
-| 5.1 | **Raspberry Pi Camera Module 3, standard** — 12 MP, Sony IMX708, autofocus, CSI | 1 | Must | 3,000–3,300 | Robu / Robocraze / Evelta — see correction §10 |
-| 5.2 | **⚠️ Pi Zero CSI camera cable / adapter — EASY TO MISS** — the Camera Module 3 ships with a 15-pin cable for full-size Pi boards. **The Pi Zero 2 W needs the smaller Zero CSI cable** (15-pin to 22-pin / Zero camera cable, **30 cm** — buy the long one, not the short one that ships with the camera; the housing needs the slack loop for ±60° pan, see `housing/README.md`). Without it the camera cannot plug into the Zero at all | 1 | Must | 150–250 | Robu / Evelta (listed on the Camera Module 3 page — "Buy Now" link) |
-| 5.3 | (Optional) UVC USB webcam, 720p — fallback instead of 5.1, not in addition; bulkier, needs a bigger head cut-out; set `CAMERA_SOURCE = "usb"` in `pi/config.py` | 1 | Optional (alternative) | 600–1,500 | Amazon India / Robu |
+| 5.1 | **Raspberry Pi Camera Module 3, standard** — 12 MP, Sony IMX708, autofocus, CSI | 1 | **Later (optional)** | 3,000–3,300 | Robu / Robocraze / Evelta — see correction §10 |
+| 5.2 | **⚠️ Pi Zero CSI camera cable / adapter — EASY TO MISS** — the Camera Module 3 ships with a 15-pin cable for full-size Pi boards. **The Pi Zero 2 W needs the smaller Zero CSI cable** (15-pin to 22-pin / Zero camera cable, **30 cm** — buy the long one, not the short one that ships with the camera; the housing needs the slack loop for ±60° pan, see `housing/README.md`). Without it the camera cannot plug into the Zero at all | 1 | **Later (optional)** | 150–250 | Robu / Evelta (listed on the Camera Module 3 page — "Buy Now" link) |
+| 5.3 | (Optional) UVC USB webcam, 720p — fallback instead of 5.1, not in addition; bulkier, needs a bigger head cut-out; set `CAMERA_SOURCE = "usb"` in `pi/config.py` | 1 | **Later (alternative)** | 600–1,500 | Amazon India / Robu |
 
 **⚠️ Stock warning — Camera Module 3:** also goes out of stock.
 Robu listed ₹3,299 in stock in a Dec 2026 check. See §10 — the
@@ -216,10 +226,11 @@ in this repo or in this file** — keys go in `.env` on the Pi only
 | 10.4 | espeak-ng | TTS fallback (robotic, but works if Piper is missing); installed by `tools/install.sh` via apt | Free | apt (`espeak-ng`) |
 | 10.5 | OpenCV + Picamera2 + `python3-opencv` | Face-follow (Haar cascade ships with OpenCV — no separate download) + Pi Camera; installed by `tools/install.sh` via apt | Free | apt on the Pi |
 | 10.6 | Python packages in `requirements.txt` | Pillow, luma.oled (SSD1306 driver), gpiozero (servos/button), vosk, sounddevice, numpy, pytest | Free | `pip install -r requirements.txt` (via `tools/install.sh`) |
-| 10.7 | **LLM API key — free tier (recommended: Google Gemini)** | The smart brain. Gemini free tier via Google AI Studio (~250 requests/day at the time of writing — check the provider page). Set `COMPANION_LLM_API_KEY` in `.env`; pick model/endpoint in `pi/config.py` | Free tier / ~₹0 | Google AI Studio (Gemini) — get a free key there |
-| 10.8 | LLM API key — free-tier alternatives | Groq (free tier, very fast) or OpenRouter (free models) — same OpenAI-compatible format, same `.env` key, just change `COMPANION_LLM_BASE_URL` / `COMPANION_LLM_MODEL` | Free tier / ~₹0 | Groq console / OpenRouter |
-| 10.9 | (Optional, paid) OpenAI `gpt-4o-mini` | Default model in `pi/config.py`. Only if you outgrow the free tiers: ~₹0.05–0.30 per turn, ~₹50–150/month casual use | Paid, optional | OpenAI platform |
-| 10.10 | (Optional) Local LLM — `llama.cpp` server on a PC / Pi 5 / Jetson on your LAN | Fully offline smart brain; **not** a Pi Zero workload (needs 1–3 GB RAM just to load a 1–3 B model) | Free (own hardware) | Set `LLM_MODE=local`, `COMPANION_LLM_LOCAL_BASE_URL` |
+| 10.7 | **LLM API key — free tier (Groq, the default)** | The smart brain. Groq free tier, fastest (~0.5 s/turn), model `llama-3.3-70b-versatile`. Set `COMPANION_LLM_API_KEY` in `.env`; pick model/endpoint in `pi/config.py` | Free tier / ~₹0 | Groq console — get a free key there |
+| 10.8 | LLM API key — free-tier fallback (Gemini) | Google Gemini free tier via Google AI Studio — used only if the Groq call fails. Set `COMPANION_LLM_FALLBACK_API_KEY` in `.env`; leave empty to skip the fallback step | Free tier / ~₹0 | Google AI Studio (Gemini) — get a free key there |
+| 10.9 | LLM API key — free-tier alternatives | OpenRouter (free models) — same OpenAI-compatible format, same `.env` key, just change `COMPANION_LLM_BASE_URL` / `COMPANION_LLM_MODEL` | Free tier / ~₹0 | OpenRouter |
+| 10.10 | (Optional, paid) OpenAI `gpt-4o-mini` | Only if you outgrow the free tiers: ~₹0.05–0.30 per turn, ~₹50–150/month casual use | Paid, optional | OpenAI platform |
+| 10.11 | (Optional) Local LLM — `llama.cpp` server on a PC / Pi 5 / Jetson on your LAN | Fully offline smart brain; **not** a Pi Zero workload (needs 1–3 GB RAM just to load a 1–3 B model) | Free (own hardware) | Set `LLM_MODE=local`, `COMPANION_LLM_LOCAL_BASE_URL` |
 
 If no key is set, the robot still works — it answers from the
 rule-based fallback and tells you the LLM is offline.
@@ -241,20 +252,23 @@ rule-based fallback and tells you the LLM is offline.
 
 | Build | Must-have total (₹) |
 |---|---|
-| **A. Breadboard build (recommended first build, no HAT)** — §1–§6 + §8 items 8.1–8.7, camera at real price | **~₹9,250** (range ₹8,500–10,000 — see note) |
-| **B. Breadboard build, USB webcam instead of Camera Module 3** (5.3 instead of 5.1+5.2) | **~₹6,600** (range ₹6,000–7,500) |
-| **C. HAT build** — A + one assembled HAT (§7, ₹431–481 + assembly fee) + USB-C cable 6.2, minus breadboard rail 8.3 | **~₹9,700 + assembly fee** |
+| **A. v1 breadboard build (recommended first build, no HAT, NO camera)** — §1–§4 + §6 + §8 items 8.1–8.7 | **~₹5,900** (range ₹5,600–6,300 — see note) |
+| **B. v1 + USB webcam later** (5.3 instead of nothing) | **~₹6,600** (range ₹6,200–7,500) |
+| **C. v1 + Camera Module 3 + Zero CSI cable later** (5.1 + 5.2) | **~₹9,250** (range ₹8,500–10,000 — see note) |
+| **D. HAT build** — C + one assembled HAT (§7, ₹431–481 + assembly fee) + USB-C cable 6.2, minus breadboard rail 8.3 | **~₹9,700 + assembly fee** |
 | Spares (§1.3, §2.2, §3.3, §6.5) | **+~₹1,100–1,500** if bought now |
 | Tools (§9, if buying new) | **+~₹500–1,100** (multimeter is the big one; borrow it if you can) |
-| LLM running cost | **₹0 on Gemini/Groq/OpenRouter free tiers**; ~₹50–150/month if paid |
+| LLM running cost | **₹0 on Groq/Gemini free tiers**; ~₹50–150/month if paid |
 
-**How total A is reached (must-have, mid-range):** Pi Zero 2 W WH
+**How total A is reached (v1, must-have, mid-range):** Pi Zero 2 W WH
 ₹2,300 + microSD ₹400 + OLED ₹300 + servos ₹300 + bracket ₹250 +
-Camera Module 3 ₹3,299 + Zero CSI cable ₹200 + USB mic ₹500 +
-MAX98357 + speaker ₹400 + button breakout ₹100 + power supply ₹450 +
-OTG adapter/hub ₹250 + Dupont wires ₹300 + breadboard rail ₹150 +
-standoffs/screws ₹200 + enclosure ₹500 + micro-USB cable ₹200
-= **₹9,100–9,250**. The range allows for seller price differences.
+USB mic ₹500 + MAX98357 + speaker ₹400 + button breakout ₹100 +
+power supply ₹450 + OTG adapter/hub ₹250 + Dupont wires ₹300 +
+breadboard rail ₹150 + standoffs/screws ₹200 + enclosure ₹500 +
+micro-USB cable ₹200 = **₹5,600–5,900**. The range allows for seller
+price differences. **Total C is A + Camera Module 3 ₹3,299 + Zero CSI
+cable ₹200 ≈ ₹9,250**; **total B is A + USB webcam ~₹600–1,500 ≈
+₹6,600**.
 
 ---
 
@@ -265,10 +279,11 @@ file. Earlier totals in this project (~₹5,480–₹6,380) are
 **underestimates** — they used the wrong camera price and missed the
 items below.
 
-1. **Camera Module 3 price — README said ₹1,100, real price is
+1. **Camera Module 3 price — README used to say ₹1,100, real price is
    ₹3,000–3,300.** Robu listed ₹3,299 (in stock, Dec 2026 check);
    other trackers show ₹3,158. ₹1,100 is closer to a Camera Module 2
-   price. This alone adds ~₹2,200 to the real total. **This list
+   price. The README now lists the real price, and the camera is a
+   later add-on (§5), not part of the v1 total. **This list
    uses ₹3,299.**
 2. **Pi Zero CSI camera cable — missing from every earlier parts
    list.** The Camera Module 3 ships with a 15-pin cable for

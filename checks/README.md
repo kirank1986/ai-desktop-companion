@@ -63,6 +63,14 @@ key set, so the brain will answer from rules; or no face in the camera
 frame). A `[SKIP]` means that sub-check could not run in this mode
 (e.g. the live LLM call without `--live`).
 
+**Camera check and the v1 lite build:** the v1 robot has no camera,
+so `check_camera.py` **SKIPs** (exit 0) when the camera is disabled in
+config — a missing camera is not a failure in the lite build.
+`check_all.py` reports the module as `SKIP` in its summary. To test
+the camera logic, enable it first:
+`COMPANION_CAMERA_ENABLED=1 python3 checks/check_camera.py --mock`
+(or fit a camera and run `python3 pi/main.py --camera`).
+
 ## Order of debugging
 
 Run the checks in this order when the robot misbehaves — power first,

@@ -1,9 +1,11 @@
 """LLM brain: real conversation with fallback chain.
 
 Modes (``config.LLM_MODE``), tried in order until one answers:
-  1. cloud  — OpenAI-compatible chat API (default; needs key + internet)
-  2. local  — llama.cpp server on the LAN (Pi 5 / Jetson / PC)
-  3. rules  — small scripted fallback (time, joke, hello...), always works
+  1. cloud  — Groq (default; needs key + internet, ~0.5 s per turn)
+  2. cloud-fallback — Gemini free tier (needs its own key; skipped
+     when no fallback key is set)
+  3. local  — llama.cpp server on the LAN (Pi 5 / Jetson / PC)
+  4. rules  — small scripted fallback (time, joke, hello...), always works
 
 The brain keeps conversation history so follow-ups resolve against
 earlier turns ("what about tomorrow?" after a Hyderabad weather question).
@@ -132,7 +134,7 @@ class Brain:
         self.mode = mode or config.LLM_MODE
         self._request_fn = request_fn  # test seam: fake HTTP transport
         self.history: list[dict] = []  # {"role": "user"/"assistant", ...}
-        self.last_backend: str = "none"  # "cloud" | "local" | "rules" | "none"
+        self.last_backend: str = "none"  # "cloud" | "cloud-fallback" | "local" | "rules" | "none"
 
     # -- history ------------------------------------------------------------
     def _messages(self, user_text: str) -> list[dict]:
@@ -157,6 +159,24 @@ class Brain:
             raise LLMError("No LLM API key set (COMPANION_LLM_API_KEY).")
         return _chat_completion(
             config.LLM_BASE_URL, config.LLM_MODEL, config.LLM_API_KEY,
+            self._messages(user_text), config.LLM_TIMEOUT_S,
+            config.LLM_MAX_TOKENS, config.LLM_TEMPERATURE,
+            request_fn=self._request_fn,
+        )
+
+    def _ask_cloud_fallback(self, user_text: str) -> str:
+        """Second cloud provider (Gemini free tier by default).
+
+        Only attempted when a fallback key is set — or when a test
+        transport is injected. Raises LLMError otherwise so the chain
+        moves on to local/rules.
+        """
+        if not config.LLM_FALLBACK_API_KEY and self._request_fn is None:
+            raise LLMError("No fallback LLM API key set "
+                           "(COMPANION_LLM_FALLBACK_API_KEY).")
+        return _chat_completion(
+            config.LLM_FALLBACK_BASE_URL, config.LLM_FALLBACK_MODEL,
+            config.LLM_FALLBACK_API_KEY,
             self._messages(user_text), config.LLM_TIMEOUT_S,
             config.LLM_MAX_TOKENS, config.LLM_TEMPERATURE,
             request_fn=self._request_fn,
@@ -195,9 +215,13 @@ class Brain:
 
         attempts: list[tuple[str, callable]] = []
         if self.mode == "cloud":
-            attempts = [("cloud", self._ask_cloud),
-                        ("local", self._ask_local),
-                        ("rules", self._ask_rules)]
+            attempts = [("cloud", self._ask_cloud)]
+            # Gemini fallback only when it can actually answer (key set,
+            # or a test transport injected); otherwise skip it silently.
+            if config.LLM_FALLBACK_API_KEY or self._request_fn is not None:
+                attempts.append(("cloud-fallback", self._ask_cloud_fallback))
+            attempts += [("local", self._ask_local),
+                         ("rules", self._ask_rules)]
         elif self.mode == "local":
             attempts = [("local", self._ask_local),
                         ("rules", self._ask_rules)]

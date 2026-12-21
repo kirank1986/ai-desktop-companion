@@ -43,10 +43,30 @@ def test_check_servos_mock_passes():
     assert "PASS: servos (MOCK)" in r.stdout
 
 
-def test_check_camera_mock_passes():
+def test_check_camera_mock_skips_when_disabled():
+    # v1 default: no camera configured — the check SKIPs (exit 0), it
+    # does not fail. check_all.py reports it as SKIP.
     r = _run_check("camera")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "PASS: camera (MOCK)" in r.stdout
+    assert "[SKIP] camera disabled in config" in r.stdout
+    assert "STATUS: SKIP" in r.stdout
+
+
+def test_check_camera_mock_passes_when_enabled():
+    # With a camera configured, the mock check exercises the real
+    # capture/detect/track math and passes.
+    env = dict(os.environ)
+    env["COMPANION_CAMERA_ENABLED"] = "1"
+    r = subprocess.run([sys.executable,
+                        os.path.join(CHECKS_DIR, "check_camera.py"),
+                        "--mock"],
+                       capture_output=True, text=True, timeout=120,
+                       cwd=ROOT, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "PASS: camera (MOCK)" in r.stdout
+    assert "STATUS: SKIP" not in r.stdout
+    assert "synthetic frame is 320x240" in r.stdout
 
 
 def test_check_mic_mock_passes():
@@ -91,10 +111,24 @@ def test_check_all_mock_passes():
                         os.path.join(CHECKS_DIR, "check_all.py"), "--mock"],
                        capture_output=True, text=True, timeout=300, cwd=ROOT)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "8/8 modules passed" in r.stdout
+    # 8 pass + camera SKIPs (v1 lite build has no camera configured).
+    assert "8/9 modules passed, 1 skipped: camera" in r.stdout
     for name in ("oled", "servos", "camera", "mic", "speaker",
                  "speech", "brain", "power"):
         assert name in r.stdout
+
+
+def test_check_all_camera_enabled_passes_all_nine():
+    # With a camera configured, all 9 modules pass and none skip.
+    env = dict(os.environ)
+    env["COMPANION_CAMERA_ENABLED"] = "1"
+    r = subprocess.run([sys.executable,
+                        os.path.join(CHECKS_DIR, "check_all.py"), "--mock"],
+                       capture_output=True, text=True, timeout=300,
+                       cwd=ROOT, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "9/9 modules passed" in r.stdout
+    assert "STATUS: SKIP" not in r.stdout
 
 
 def test_check_all_only_subset():
