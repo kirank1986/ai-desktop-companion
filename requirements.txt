@@ -1,0 +1,25 @@
+# Desktop companion robot — Python dependencies.
+# Install on the Pi with:  bash tools/install.sh
+# (which uses --system-site-packages so the apt-installed OpenCV is reused)
+
+Pillow>=10            # OLED face rendering (also used on hosts for tests)
+luma.oled>=3.13       # SSD1306 OLED driver
+gpiozero>=2.0         # servos (hardware PWM) + button
+vosk>=0.3.45          # offline speech-to-text (small-en-in model)
+sounddevice>=0.4.6    # microphone capture
+numpy>=1.26           # frame handling for face-follow
+
+# OpenCV is installed from apt on the Pi (python3-opencv) — it is too big
+# to build on a Zero 2 W. On a laptop, `pip install opencv-python-headless`
+# works instead for running the tests.
+# opencv-python-headless>=4.8
+
+# Picamera2 ships with Raspberry Pi OS (Pi Camera Module 3). Do NOT pip
+# install it on a laptop — it only works on a Pi.
+# picamera2 (Pi only, via apt: python3-picamera2)
+
+# Whisper is optional (slower, more accurate STT). Uncomment if wanted:
+# openai-whisper>=20231117
+
+# Dev / test only:
+pytest>=8

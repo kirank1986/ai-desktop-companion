@@ -1,0 +1,33 @@
+Ref,Description,Qty,Est. price INR,Source / part,Notes
+J1,"40-pin female header, 2x20, 2.54mm, stackable",1,40,Generic / Robu / QuartzComponents,Long-pin female header for Pi Zero pHAT
+J2,"USB-C receptacle 16p, mid-mount",1,120,GCT USB4085 or generic,VBUS+GND only; CC resistors on board
+F1,"Polyfuse MF-R250, 2.5A hold",1,25,Bourns MF-R250,1812 SMD polyfuse
+D1,"Schottky SS34, 3A 40V SMA",1,8,SS34,"Reverse-polarity, ~0.4V drop at 2A"
+D2,TVS SMAJ5.0A (DNP),1,10,SMAJ5.0A,"Optional ESD/surge, fit if wanted"
+J3,Screw terminal 2P 5.08mm,1,25,Generic,External servo supply in (optional)
+JP1,Jumper header 1x3 + shunt,1,15,Generic,Servo source select
+J4,"Pin header 1x3, 2.54mm",1,5,Generic,Pan servo (SG90)
+J5,"Pin header 1x3, 2.54mm",1,5,Generic,Tilt servo (SG90)
+C1,Electrolytic 470uF 6.3V radial,1,15,Generic,Servo bulk cap
+C2,Ceramic 100nF 0805,1,2,Generic,Pan decoupling
+C3,Ceramic 100nF 0805,1,2,Generic,Tilt decoupling
+C4,Electrolytic 100uF 6.3V radial,1,10,Generic,5V bulk cap
+J6,"Pin header 1x4, 2.54mm",1,5,Generic,OLED SSD1306
+R1,Resistor 4.7k 0805 (DNP),1,1,Generic,Do NOT fit unless I2C is flaky
+R2,Resistor 4.7k 0805 (DNP),1,1,Generic,Do NOT fit unless I2C is flaky
+J7,"Pin header 1x6, 2.54mm",1,8,Generic,MAX98357A module
+J8,Screw terminal 2P 5.08mm,1,25,Generic,Speaker out
+SW1,Tactile switch 6x6mm THT,1,10,Generic,Push-to-talk
+R3,Resistor 10k 0805,1,1,Generic,Button pull-up
+C5,Ceramic 100nF 0805,1,2,Generic,Button debounce
+LED1,LED green 0805,1,3,Generic,Power
+R4,Resistor 1k 0805,1,1,Generic,Power LED
+LED2,LED blue 0805,1,3,Generic,Listening
+R5,Resistor 330R 0805,1,1,Generic,Listening LED
+R6,Resistor 10k 0805,1,1,Generic,Amp SD pull-up
+J9,"Pin header 1x10, 2.54mm",1,10,Generic,Spare GPIO
+J10,"Pin header 1x4, 2.54mm",1,5,Generic,I2C expansion
+PCB,"2-layer PCB 65x30mm, 1.6mm, HASL/ENIG",1,350,JLCPCB / PCBWay (5 pcs ~Rs.350-600),See README for fab notes
+R7,Resistor 5.1k 0805 (CC1),1,1,Generic,USB-C CC pull-down
+R8,Resistor 5.1k 0805 (CC2),1,1,Generic,USB-C CC pull-down
+"TOTAL (PCB + parts, excl. Pi / peripherals)",,,711,,PCB ~350 for 5 pcs from JLCPCB; per-board ~70 if split
