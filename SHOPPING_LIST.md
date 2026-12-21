@@ -75,7 +75,7 @@ On the HAT, JP1 must be on 1–2 (servo from USB-C).
 |---|---|---|---|---|---|
 | 4.1 | **USB microphone, mini USB mic** — any USB mic that appears in `arecord -l`. A cheap mini USB mic works; a mic array is a v2 upgrade | 1 | Must | 350–800 | Robu / Amazon India |
 | 4.2 | **MAX98357A I2S amp module (ready-made board, header pins fitted) — NOT the bare IC** — BCLK→GPIO 18, LRCLK→GPIO 19, DIN→GPIO 21, SD→GPIO 26, VIN→5V, GND→GND | 1 | Must | ~250–350 | Robu / Amazon India |
-| 4.3 | **Speaker, 3 W, 4 Ω, mini** — wires to the MAX98357 module's OUT+/OUT− screw terminal | 1 | Must | ~150–250 | Robu / Amazon India |
+| 4.3 | **Speaker, 3 W, 4 Ω, 28 mm diameter mini** — wires to the MAX98357 module's OUT+/OUT− screw terminal. **28 mm, not 40 mm** — a 40 mm speaker does not fit the 34 mm-tall housing base (see `housing/README.md` fit risk #4) | 1 | Must | ~150–250 | Robu / Amazon India |
 | 4.4 | Short speaker wire (red/black, ~10 cm) — from amp module OUT+/OUT− to the HAT speaker terminal J8, if using the HAT (see §7 note: J8 is a breakout, not traced to J7) | 1 set | Must if using HAT | ~30 | Robu / local |
 | 4.5 | (Optional) USB speaker, cheap — alternative to 4.2 + 4.3, not in addition | 1 | Optional (alternative) | ~300 | Amazon India |
 | 4.6 | (Optional) I2S MEMS microphone — alternative to the USB mic 4.1, more wiring, not in addition | 1 | Optional (alternative) | ~250 | Robu |
@@ -85,7 +85,7 @@ On the HAT, JP1 must be on 1–2 (servo from USB-C).
 | # | Item — exact spec | Qty | Priority | Est. ₹ | Where to order |
 |---|---|---|---|---|---|
 | 5.1 | **Raspberry Pi Camera Module 3, standard** — 12 MP, Sony IMX708, autofocus, CSI | 1 | Must | 3,000–3,300 | Robu / Robocraze / Evelta — see correction §10 |
-| 5.2 | **⚠️ Pi Zero CSI camera cable / adapter — EASY TO MISS** — the Camera Module 3 ships with a 15-pin cable for full-size Pi boards. **The Pi Zero 2 W needs the smaller Zero CSI cable** (15-pin to 22-pin / Zero camera cable, ~15–30 cm). Without it the camera cannot plug into the Zero at all | 1 | Must | 150–250 | Robu / Evelta (listed on the Camera Module 3 page — "Buy Now" link) |
+| 5.2 | **⚠️ Pi Zero CSI camera cable / adapter — EASY TO MISS** — the Camera Module 3 ships with a 15-pin cable for full-size Pi boards. **The Pi Zero 2 W needs the smaller Zero CSI cable** (15-pin to 22-pin / Zero camera cable, **30 cm** — buy the long one, not the short one that ships with the camera; the housing needs the slack loop for ±60° pan, see `housing/README.md`). Without it the camera cannot plug into the Zero at all | 1 | Must | 150–250 | Robu / Evelta (listed on the Camera Module 3 page — "Buy Now" link) |
 | 5.3 | (Optional) UVC USB webcam, 720p — fallback instead of 5.1, not in addition; bulkier, needs a bigger head cut-out; set `CAMERA_SOURCE = "usb"` in `pi/config.py` | 1 | Optional (alternative) | 600–1,500 | Amazon India / Robu |
 
 **⚠️ Stock warning — Camera Module 3:** also goes out of stock.
@@ -188,6 +188,7 @@ the ₹431–481 above).
 | 8.8 | Double-sided foam tape / Velcro strips — mounting OLED, speaker, Pi in the base | 1 set | Optional | ~100 | Amazon India / local |
 | 8.9 | Small heatsink for Pi Zero 2 W (stick-on) — `checks/check_power.py` flags temperature >80 °C; the Zero throttles above 80 °C | 1 | Optional | 50–150 | Robu / Amazon India |
 | 8.10 | Cable ties, small (10 cm) — tidy the servo/camera cables so the tilt servo does not tug the CSI ribbon | 1 pack | Optional | ~50 | Amazon India / local |
+| 8.11 | **Housing fasteners (from `housing/README.md`)** — M2.5×6 mm ×4 (Pi), M2.5×10 mm ×4 (base lid), M2.5×8 mm ×12 (tilt bracket + head panels), M2×6 mm ×10 (OLED, camera, servo horns, turntable), M3×8 mm ×1 (pan-horn centre, usually included with the servo), Ø3×12 mm pin ×1 (left tilt pivot), **4× M8 steel nuts (~25 g each) as base ballast**, 2× small zip ties (tilt servo), double-sided foam tape, 4× Ø12 self-adhesive rubber feet | 1 set | Must | ~200–300 | Robu / Amazon India / local hardware |
 
 ## 9. Tools — wiring only, no soldering iron
 

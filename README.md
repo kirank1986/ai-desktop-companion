@@ -145,15 +145,15 @@ listed by sellers). Treat them as budgeting estimates, not quotes.
 | 2 | microSD card 32 GB, Class 10 / A1 | 1 | 350 | OS + Vosk model + Piper voice |
 | 3 | SSD1306 OLED 128×64, 0.96", I2C | 1 | 250 | The face. 1.3" SH1106 variant ~₹350, needs a one-line driver change |
 | 4 | SG90 micro servo 9 g | 2 | 300 | Pan + tilt (~₹150 each) |
-| 5 | Pan-tilt bracket kit for SG90 (or 3D print) | 1 | 250 | Two-axis acrylic/printed bracket |
+| 5 | Pan-tilt bracket kit for SG90 (or 3D print) | 1 | 250 | Two-axis bracket — now 3D-printed as `tilt_bracket.stl` + turntable in `housing/`; no separate kit needed if printing the housing |
 | 6 | Pi Camera Module 3 (standard) | 1 | 1,100 | Required — face-follow is a v1 feature. Any UVC USB webcam (~₹600) works as fallback instead |
 | 7 | USB microphone (mini USB mic) | 1 | 350 | Or I2S MEMS mic (~₹250), more wiring |
-| 8 | MAX98357A I2S amp + 3 W 4 Ω speaker | 1 | 350 | Or a cheap USB speaker (~₹300) |
+| 8 | MAX98357A I2S amp + 3 W 4 Ω speaker, **28 mm diameter** | 1 | 350 | Or a cheap USB speaker (~₹300). **28 mm, not 40 mm** — a 40 mm speaker does not fit the 34 mm-tall housing base (see `housing/README.md` fit risk #4) |
 | 9 | Push button (tactile, 6×6 mm) + 10 kΩ resistor | 1 | 30 | Push-to-talk |
 | 10 | 5 V / 3 A USB-C power supply | 1 | 350 | Official Pi supply preferred |
 | 11 | Micro-USB OTG adapter + USB hub (or USB-C hub) | 1 | 250 | Pi Zero has one micro-USB port |
-| 12 | Jumper wires, M2.5 standoffs, screws | 1 set | 200 | |
-| 13 | Small enclosure / 3D-printed shell | 1 | 300 | Or a 9 cm round base + head box from acrylic/foam board |
+| 12 | Jumper wires, M2.5 standoffs, screws | 1 set | 200 | Housing fasteners itemised in `housing/README.md` (M2/M2.5/M3 screws, Ø3 pin, 4× M8 ballast nuts, zip ties, rubber feet) — ~₹200–300 |
+| 13 | Small enclosure / 3D-printed shell | 1 | 300 | 3D-printed housing in `housing/` — 100×100×109 mm, PLA, ~180–220 g printed; see `housing/README.md` for print settings |
 | | **Total (with Pi Camera Module 3)** | | **~₹6,380** | |
 | | **Total (with USB webcam instead of Pi Camera)** | | **~₹5,880** | |
 
