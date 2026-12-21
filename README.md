@@ -1,14 +1,5 @@
 # Desktop Companion Robot — Compact (Pi Zero 2 W)
 
-> **PCB warning — read before ordering:** the HAT PCB in `pcb/` is **unvalidated**.
-> KiCad DRC/ERC was **not** run and **no Gerbers were generated** — open it in KiCad,
-> run ERC then DRC, verify footprints, and export Gerbers before ordering.
-> The reverse-polarity Schottky diode drops ~0.4 V, so use a **5.1–5.2 V** supply.
-> Full details in [`pcb/README.md`](pcb/README.md).
->
-> Face preview images are **not** in this repo (binary files) — regenerate them
-> locally with `tools/render_face.py`.
-
 A small desk companion robot with **real voice conversation**: wake word →
 offline speech-to-text → LLM brain → offline text-to-speech — plus an
 expressive OLED face and a pan-tilt head that looks at you. No cloud
@@ -292,6 +283,11 @@ tests/
   test_brain.py    LLM brain: history/follow-ups, fallback chain (mocked HTTP)
   test_face.py     face renderer -> PNG files (runs anywhere)
   test_servos.py   servo commands against a mock (runs anywhere)
+  test_checks.py   per-module check scripts in --mock mode (no hardware)
+checks/
+  check_*.py       one standalone check per module — see checks/README.md
+                   (run `python3 checks/check_all.py [--mock]` on the Pi)
+  check_all.py     runs every module check, prints a PASS/FAIL summary
 requirements.txt
 docs/
   esp32-v2-note.md sketch of a future ESP32-S3 split (not used in v1)
