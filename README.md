@@ -241,10 +241,15 @@ Pi's 5V GPIO pin. All grounds join together on that rail.
 
 ## Wiring
 
-> A HAT PCB that replaces this breadboard wiring is designed in
+> A HAT PCB that replaces this breadboard wiring is finalised in
 > `pcb/` — `pcb/README.md` has the pin table, power budget and
-> pre-power checklist. It is hand-authored and **not ERC/DRC-checked**
-> yet (KiCad is not installed here); run ERC/DRC in KiCad before ordering.
+> pre-power checklist. **Status: FINAL — ready to order.** KiCad 8,
+> **ERC: 0 violations, DRC: 0 violations**, Gerbers + drill files in
+> `pcb/gerbers/`, ready to upload to JLCPCB. **~₹576 per HAT**
+> (1 PCB from a 5-pack + parts + wiring kit). SMD parts need JLCPCB
+> assembly — order it assembled; for you it stays wiring-only, no
+> soldering. Schematic / PCB layout PDFs are in the local `pcb/`
+> folder (not in the repo — the push tool rejects binary files).
 
 Power first: the Pi Zero 2 W + servos + speaker can peak over 2 A.
 **Power the servos from the 5 V supply directly (through a small

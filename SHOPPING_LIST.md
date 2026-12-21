@@ -23,9 +23,9 @@ to have, robot works without it · `Spare` = buy now so a broken part
 does not stop the build.
 
 **Order in this order:** (1) Pi Zero 2 W first — it goes out of stock
-fastest; (2) small parts in one Robu/Evelta cart; (3) HAT PCB **last,
-and only after the final Gerbers are in `pcb/`** — the PCB in the repo
-now is a draft, not ERC/DRC-checked (see §7). **Do NOT order the
+fastest; (2) small parts in one Robu/Evelta cart; (3) HAT PCB **last**
+— the final Gerbers are now in `pcb/gerbers/` (KiCad 8, ERC 0, DRC 0,
+see §7). **Do NOT order the
 camera now** — §5 is a later add-on, not part of the v1 build.
 
 ---
@@ -120,11 +120,10 @@ right size.
 
 **You do NOT need the HAT.** The breadboard/Dupont wiring in the
 README works exactly the same and is the recommended build. Order
-the HAT only if you want a tidy board later — and **only after the
-final Gerbers are in `pcb/`**. The PCB in the repo now is a draft:
-**KiCad ERC/DRC have NOT been run, no Gerbers exist yet**, and a
-separate KiCad finalisation is in progress. Do not order from the
-draft files.
+the HAT only if you want a tidy board later — the PCB is now
+**FINAL: KiCad 8, ERC 0 violations, DRC 0 violations, Gerbers in
+`pcb/gerbers/`**, ready to upload to JLCPCB. Order it assembled
+(SMD parts need JLCPCB assembly) — for you it stays wiring-only.
 
 If/when you do order it, this is the **complete** PCB BOM, cross-checked
 against `pcb/BOM.csv` (every line is in this list — nothing omitted):
@@ -333,10 +332,10 @@ items below.
     screws ₹200"** in the README — now listed separately with the
     HAT mounting-hole positions (§8.4, §8.5).
 15. **PCB status — the earlier chat quoted the HAT at "~₹431" as if
-    final.** It is not final: ERC/DRC have not been run, no Gerbers
-    exist, the USB-C footprint is unverified, and the Schottky drop
-    needs a 5.1–5.2 V supply. Do not order the PCB from the draft
-    files (see §7).
+    final.** That was the draft figure (parts + PCB only). The final
+    PCB is now done: ERC 0, DRC 0, Gerbers in `pcb/gerbers/`, and the
+    per-HAT cost is **~₹576** (parts ₹346 + one PCB from a 5-pack ₹70
+    + wiring kit ₹160) — see `pcb/BOM.csv` and §7.
 
 **Cross-check result:** every line of `pcb/BOM.csv` (30 components +
 PCB) appears in §7 above; every pin/peripheral in `pi/config.py`

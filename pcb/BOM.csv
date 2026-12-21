@@ -1,33 +1,37 @@
 Ref,Description,Qty,Est. price INR,Source / part,Notes
-J1,"40-pin female header, 2x20, 2.54mm, stackable",1,40,Generic / Robu / QuartzComponents,Long-pin female header for Pi Zero pHAT
-J2,"USB-C receptacle 16p, mid-mount",1,120,GCT USB4085 or generic,VBUS+GND only; CC resistors on board
-F1,"Polyfuse MF-R250, 2.5A hold",1,25,Bourns MF-R250,1812 SMD polyfuse
-D1,"Schottky SS34, 3A 40V SMA",1,8,SS34,"Reverse-polarity, ~0.4V drop at 2A"
-D2,TVS SMAJ5.0A (DNP),1,10,SMAJ5.0A,"Optional ESD/surge, fit if wanted"
-J3,Screw terminal 2P 5.08mm,1,25,Generic,External servo supply in (optional)
-JP1,Jumper header 1x3 + shunt,1,15,Generic,Servo source select
-J4,"Pin header 1x3, 2.54mm",1,5,Generic,Pan servo (SG90)
-J5,"Pin header 1x3, 2.54mm",1,5,Generic,Tilt servo (SG90)
-C1,Electrolytic 470uF 6.3V radial,1,15,Generic,Servo bulk cap
-C2,Ceramic 100nF 0805,1,2,Generic,Pan decoupling
-C3,Ceramic 100nF 0805,1,2,Generic,Tilt decoupling
-C4,Electrolytic 100uF 6.3V radial,1,10,Generic,5V bulk cap
-J6,"Pin header 1x4, 2.54mm",1,5,Generic,OLED SSD1306
-R1,Resistor 4.7k 0805 (DNP),1,1,Generic,Do NOT fit unless I2C is flaky
+J1,"40-pin female header (socket), 2x20, 2.54mm, stackable",1,40,Generic / Robu / QuartzComponents,Long-pin female header for Pi Zero pHAT; PinSocket_2x20 on B.Cu
+J2,"USB-C receptacle 16p, GCT USB4085",1,120,GCT USB4085,VBUS+GND only; CC1/CC2 each 5.1k to GND (R7/R8)
+F1,"Polyfuse MF-R250, 2.5A hold, 1812 SMD",1,25,Bourns MF-R250,1812 SMD polyfuse
+JP2,"Pin header 1x2 + jumper shunt (0R link)",1,10,Generic,Replaces the draft's SS34 Schottky (see README) - shunt FITTED
+D2,"TVS SMF5.0A, 400W, SOD-123FL",1,12,Vishay SMF5.0A,5V unidirectional TVS; SMD - needs assembly service
+J3,"JST-XH 2-pin vertical header (B2B-XH-A)",1,8,JST XH,Optional external 5V servo supply in; mate with pre-crimped JST-XH cable
+JP1,"Jumper header 1x3 + shunt",1,15,Generic,Servo source select; shunt on 1-2 for normal use
+J4,"Pin header 1x3, 2.54mm",1,5,Generic,Pan servo (SG90) - Dupont plug-in
+J5,"Pin header 1x3, 2.54mm",1,5,Generic,Tilt servo (SG90) - Dupont plug-in
+C1A,"Ceramic 220uF 6.3V X5R, 1210 SMD",1,15,Murata GRM32ER60J227M or equiv,Servo bulk cap (replaces 470uF radial - see README)
+C1B,"Ceramic 220uF 6.3V X5R, 1210 SMD",1,15,Murata GRM32ER60J227M or equiv,Servo bulk cap, parallel with C1A
+C2,Ceramic 100nF 0805,1,2,Generic,Pan servo decoupling
+C3,Ceramic 100nF 0805,1,2,Generic,Tilt servo decoupling
+C4,"Electrolytic 100uF 6.3V radial, 5.0mm dia",1,10,Generic,5V bulk cap (THT)
+J6,"Pin header 1x4, 2.54mm",1,5,Generic,OLED SSD1306 - Dupont plug-in
+R1,Resistor 4.7k 0805 (DNP),1,1,Generic,Do NOT fit unless I2C is flaky (Pi already has pull-ups)
 R2,Resistor 4.7k 0805 (DNP),1,1,Generic,Do NOT fit unless I2C is flaky
-J7,"Pin header 1x6, 2.54mm",1,8,Generic,MAX98357A module
-J8,Screw terminal 2P 5.08mm,1,25,Generic,Speaker out
-SW1,Tactile switch 6x6mm THT,1,10,Generic,Push-to-talk
+J7,"Pin header 1x6, 2.54mm",1,8,Generic,MAX98357A module - Dupont plug-in
+J8,"JST-XH 2-pin vertical header (B2B-XH-A)",1,8,JST XH,Speaker out; mate with pre-crimped JST-XH cable
+SW1,Tactile switch 6x6mm THT,1,10,Generic,Push-to-talk (button is soldered by the assembler)
 R3,Resistor 10k 0805,1,1,Generic,Button pull-up
 C5,Ceramic 100nF 0805,1,2,Generic,Button debounce
-LED1,LED green 0805,1,3,Generic,Power
-R4,Resistor 1k 0805,1,1,Generic,Power LED
-LED2,LED blue 0805,1,3,Generic,Listening
-R5,Resistor 330R 0805,1,1,Generic,Listening LED
-R6,Resistor 10k 0805,1,1,Generic,Amp SD pull-up
-J9,"Pin header 1x10, 2.54mm",1,10,Generic,Spare GPIO
-J10,"Pin header 1x4, 2.54mm",1,5,Generic,I2C expansion
-PCB,"2-layer PCB 65x30mm, 1.6mm, HASL/ENIG",1,350,JLCPCB / PCBWay (5 pcs ~Rs.350-600),See README for fab notes
-R7,Resistor 5.1k 0805 (CC1),1,1,Generic,USB-C CC pull-down
-R8,Resistor 5.1k 0805 (CC2),1,1,Generic,USB-C CC pull-down
-"TOTAL (PCB + parts, excl. Pi / peripherals)",,,711,,PCB ~350 for 5 pcs from JLCPCB; per-board ~70 if split
+LED1,LED green 0805,1,3,Generic,Power LED (anode to 3V3 - see README)
+R4,Resistor 1k 0805,1,1,Generic,Power LED series resistor
+LED2,LED blue 0805,1,3,Generic,Listening LED (anode to GPIO16)
+R5,Resistor 330R 0805,1,1,Generic,Listening LED series resistor
+R6,Resistor 10k 0805,1,1,Generic,Amp SD pull-up to 3V3
+J9,"Pin header 1x10, 2.54mm",1,10,Generic,Spare GPIO - Dupont plug-in
+J10,"Pin header 1x4, 2.54mm",1,5,Generic,I2C expansion - Dupont plug-in
+R7,Resistor 5.1k 0805 (CC1),1,1,Generic,USB-C CC1 pull-down to GND
+R8,Resistor 5.1k 0805 (CC2),1,1,Generic,USB-C CC2 pull-down to GND
+PCB,"2-layer PCB 65x30mm, 1.6mm, 1oz, HASL/ENIG",1,350,JLCPCB / PCBWay (5 pcs ~Rs.350-600),Gerbers in gerbers/ - see README for fab notes
+CABLE-JST,"Pre-crimped JST-XH 2-pin cable, 150mm",2,60,Generic / Robu,Speaker (J8) and optional servo power (J3) - plug in, no soldering (Rs.30 each)
+CABLE-DUPONT,"Dupont female-female jumper wires, 20cm (pack of 40)",1,100,Generic / Robu,Servos, OLED, amp module, expansion - plug in, no soldering
+"TOTAL (PCB 5-pack + parts for 1 HAT + wiring kit)",,,856,,Parts Rs.346 + PCB Rs.350 (5 pcs) + cables Rs.160
+"PER HAT (1 PCB from a 5-pack + parts + cables)",,,576,,Parts Rs.346 + one PCB Rs.70 + cables Rs.160
