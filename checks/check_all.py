@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import parse_args  # noqa: E402
 
 CHECKS = ["oled", "servos", "camera", "mic", "speaker",
-          "speech", "brain", "power"]
+          "speech", "brain", "power", "smooth"]
 
 
 def main() -> int:

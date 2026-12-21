@@ -213,7 +213,16 @@ That excludes the Pi, OLED, servos, amp module, speaker and camera —
 those are in the main project's parts list (`../README.md`, total
 ~₹6,000–9,000 with camera).
 
-## Assembly
+## Assembly — NOT a wiring-only step (optional HAT)
+
+> **Kiran does wiring only — no soldering.** This HAT is optional:
+> the robot works exactly the same with Dupont/breadboard wiring
+> (see the main README "Assembly — wiring only"). **Do not solder
+> this board yourself.** If you want the HAT, order it **assembled**
+> (JLCPCB / PCBWay assembly service, or a local assembler) with the
+> parts from `BOM.csv` — you then only plug the Pi, OLED, servos and
+> amp onto the finished board's headers, same as the wiring build.
+> The steps below are for the assembler, not for you.
 
 1. Solder the **40-pin female header J1** first (or a stacking
    header), then the small SMD parts (0805 resistors/caps, LEDs),

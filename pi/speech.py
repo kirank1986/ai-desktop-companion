@@ -33,6 +33,27 @@ except ImportError:  # run as a script
 
 SAMPLE_RATE = 16000
 
+# Cached Vosk model (module-level singleton). Loading the small model
+# costs ~50 MB RAM and ~1-2 s on the Zero 2 W; the old code created a
+# fresh Model on EVERY wake-word wait and EVERY utterance, which wasted
+# both. Load once, reuse for wake-word + STT for the whole run.
+_vosk_model = None
+
+
+def _get_vosk_model():
+    """Load the Vosk model once and cache it. Raises RuntimeError if missing."""
+    global _vosk_model
+    if _vosk_model is not None:
+        return _vosk_model
+    from vosk import Model
+    if not os.path.isdir(config.VOSK_MODEL_DIR):
+        raise RuntimeError(
+            f"Vosk model not found at {config.VOSK_MODEL_DIR}. "
+            "Download it per tools/install.sh."
+        )
+    _vosk_model = Model(config.VOSK_MODEL_DIR)
+    return _vosk_model
+
 
 # ---------------------------------------------------------------------------
 # Wake-word (Vosk keyword spotting)
@@ -62,7 +83,7 @@ class WakeWordListener:
                 f"Vosk model not found at {config.VOSK_MODEL_DIR}. "
                 "Download it per tools/install.sh."
             )
-        model = Model(config.VOSK_MODEL_DIR)
+        model = _get_vosk_model()
         # Grammar-restricted recogniser: only the wake phrase can match,
         # which keeps false triggers down and CPU use low.
         grammar = json.dumps([self.wake_word])
@@ -112,54 +133,77 @@ def wait_for_button_or_key(timeout_s: float | None = None) -> bool:
 # Speech-to-text (offline)
 # ---------------------------------------------------------------------------
 
-def transcribe_vosk(duration_s: float = 8.0) -> str:
-    """Record one utterance and transcribe it with Vosk (offline)."""
+def transcribe_vosk(duration_s: float | None = None) -> str:
+    """Record one utterance and transcribe it with Vosk (offline).
+
+    STREAMING (fixed in the smoothness pass): the old version recorded
+    a fixed 8 s first and only then fed the audio to Vosk, so every
+    turn took at least 8 s even for a 2 s question. This version feeds
+    each 0.25 s chunk to the recogniser as it arrives and stops early
+    after ``STT_SILENCE_TIMEOUT_S`` of silence following speech (or at
+    ``STT_MAX_DURATION_S``). Typical turn: ~2-3 s of speech + 2 s
+    silence = ~4-5 s total, not 8 s fixed. Uses the cached model.
+    """
+    import time
+    duration_s = duration_s if duration_s is not None else config.STT_MAX_DURATION_S
     try:
         import sounddevice as sd
-        from vosk import KaldiRecognizer, Model
+        from vosk import KaldiRecognizer
     except ImportError as e:
         raise RuntimeError("STT needs 'vosk' + 'sounddevice'.") from e
-    if not os.path.isdir(config.VOSK_MODEL_DIR):
-        raise RuntimeError(f"Vosk model not found at {config.VOSK_MODEL_DIR}.")
-    model = Model(config.VOSK_MODEL_DIR)
+    model = _get_vosk_model()
     rec = KaldiRecognizer(model, SAMPLE_RATE)
     rec.SetWords(False)
-    frames: list[bytes] = []
-    silence_chunks = 0
-    max_silence = int(config.STT_SILENCE_TIMEOUT_S * SAMPLE_RATE / 4000)
+    text_parts: list[str] = []
+    heard_speech = False
+    silence_s = 0.0
+    chunk_s = 4000 / SAMPLE_RATE  # 0.25 s per block
+    stop = threading.Event()
 
     def callback(indata, frames_n, time_info, status):
-        frames.append(bytes(indata))
+        nonlocal heard_speech, silence_s
+        if stop.is_set():
+            return
+        data = bytes(indata)
+        if rec.AcceptWaveform(data):
+            t = json.loads(rec.Result()).get("text", "")
+            if t:
+                text_parts.append(t)
+                heard_speech = True
+                silence_s = 0.0
+        else:
+            partial = json.loads(rec.PartialResult()).get("partial", "")
+            if partial:
+                heard_speech = True
+                silence_s = 0.0
+            else:
+                silence_s += chunk_s
+                if heard_speech and silence_s >= config.STT_SILENCE_TIMEOUT_S:
+                    stop.set()
 
     with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=4000,
                            dtype="int16", channels=1, callback=callback):
-        # Simple end-of-utterance: stop after max duration; Vosk partial
-        # results drive the silence cut-off via a second pass below.
-        import time
-        time.sleep(duration_s)
-    audio = b"".join(frames)
-    # Feed in chunks so partial results can cut the utterance short.
-    text = ""
-    chunk = 4000 * 2  # 4000 int16 samples
-    for i in range(0, len(audio), chunk):
-        if rec.AcceptWaveform(audio[i:i + chunk]):
-            text += json.loads(rec.Result()).get("text", "") + " "
-        else:
-            partial = json.loads(rec.PartialResult()).get("partial", "")
-            if not partial:
-                silence_chunks += 1
-                if silence_chunks > max_silence and text.strip():
-                    break
-    text += json.loads(rec.FinalResult()).get("text", "")
-    return " ".join(text.split())
+        start = time.monotonic()
+        while not stop.is_set() and time.monotonic() - start < duration_s:
+            time.sleep(0.05)
+    text_parts.append(json.loads(rec.FinalResult()).get("text", ""))
+    return " ".join(" ".join(text_parts).split())
 
 
 def transcribe_whisper(duration_s: float = 8.0) -> str:
     """Record one utterance and transcribe with Whisper tiny (offline).
 
     Slower than Vosk on the Pi Zero 2 W (~10 s+ per utterance) — use
-    only if Vosk mis-hears you often.
+    only if Vosk mis-hears you often. Whisper loads torch (~300+ MB
+    RAM); on this board it is refused unless explicitly allowed with
+    COMPANION_ALLOW_WHISPER=1, otherwise listen_once() falls back to
+    Vosk instead of crashing / swapping.
     """
+    if not config.WHISPER_ALLOWED:
+        raise RuntimeError(
+            "Whisper is disabled on the Pi Zero 2 W by default (torch "
+            "needs ~300+ MB RAM). Set COMPANION_ALLOW_WHISPER=1 to allow "
+            "it, or use Vosk (default).")
     try:
         import sounddevice as sd
         import whisper
@@ -176,6 +220,11 @@ def transcribe_whisper(duration_s: float = 8.0) -> str:
 def listen_once() -> str:
     """Record one utterance and return the recognised text (offline STT)."""
     if config.STT_ENGINE == "whisper":
+        if not config.WHISPER_ALLOWED:
+            print("[stt] Whisper disabled on Pi Zero 2 W (needs ~300 MB "
+                  "RAM for torch); using Vosk instead. Set "
+                  "COMPANION_ALLOW_WHISPER=1 to allow Whisper.")
+            return transcribe_vosk()
         return transcribe_whisper()
     return transcribe_vosk()
 

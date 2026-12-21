@@ -34,8 +34,10 @@ LLM_LOCAL_MODEL = os.environ.get("COMPANION_LLM_LOCAL_MODEL", "local-model")
 
 # Conversation memory: how many past turns the LLM sees (each turn is one
 # user message + one reply). Keeps follow-ups working ("what about
-# tomorrow?") while bounding token cost.
-MAX_HISTORY_TURNS = int(os.environ.get("COMPANION_MAX_HISTORY_TURNS", "8"))
+# tomorrow?") while bounding token cost AND RAM: 6 turns = 12 short
+# messages, ~2-3 KB of text. 8 turns was the old default; 6 is enough
+# for a desk chat and keeps the request payload small on a slow link.
+MAX_HISTORY_TURNS = int(os.environ.get("COMPANION_MAX_HISTORY_TURNS", "6"))
 
 # System prompt — the robot's personality. Short replies: it speaks them
 # aloud, so long answers are painful to listen to.
@@ -65,7 +67,19 @@ PIPER_VOICE = os.environ.get(
     "COMPANION_PIPER_VOICE", os.path.expanduser("~/piper/en_US-lessac-medium.onnx")
 )
 PIPER_BINARY = os.environ.get("COMPANION_PIPER_BINARY", "piper")
-# Seconds of silence that end an utterance.
+# ---------------------------------------------------------------------------
+# Smoothness / resource caps — Pi Zero 2 W (512 MB RAM, 4x Cortex-A53)
+# See README "Will it run smoothly?" for the measured budget.
+# LITE_MODE disables camera face-follow entirely (voice-only run):
+#   COMPANION_LITE_MODE=1  or  python3 pi/main.py --lite
+# ---------------------------------------------------------------------------
+LITE_MODE = os.environ.get("COMPANION_LITE_MODE", "0") in ("1", "true", "yes")
+# Whisper tiny pulls in torch (~300+ MB RAM) — never the default here.
+# It is only used if explicitly allowed; otherwise Vosk is forced.
+WHISPER_ALLOWED = os.environ.get("COMPANION_ALLOW_WHISPER", "0") in ("1", "true", "yes")
+# STT: max seconds recorded per utterance (streaming, stops early on silence).
+STT_MAX_DURATION_S = float(os.environ.get("COMPANION_STT_MAX_DURATION_S", "8"))
+# Seconds of silence that end an utterance (streaming Vosk, see speech.py).
 STT_SILENCE_TIMEOUT_S = 2.0
 # Push-to-talk button (BCM pin, active-low). Also used to skip wake-word.
 BUTTON_PIN = 17
@@ -78,6 +92,8 @@ OLED_HEIGHT = 64
 OLED_I2C_ADDRESS = 0x3C
 BLINK_INTERVAL_S = (2.5, 5.0)  # random blink every 2.5–5 s
 FACE_FPS = 10
+# Lite mode: slower face animation saves CPU (applied in main.py).
+FACE_FPS_LITE = 6
 
 # ---------------------------------------------------------------------------
 # Head servos (SG90, hardware PWM)
@@ -105,3 +121,13 @@ FRAME_HEIGHT = 240
 FOLLOW_FPS = 5
 FOLLOW_SMOOTHING = 0.35  # 0..1, higher = faster but twitchier
 FOLLOW_DEAD_ZONE_PX = 12
+# Frame-skipping: run Haar detection only every Nth frame and reuse the
+# last face rect in between. Haar on 320x240 costs ~100-200 ms on the
+# Zero 2 W, so detecting every frame caps the loop at ~5 fps anyway;
+# detecting on a 160-wide downscale every 3rd frame is ~4x cheaper and
+# the head still moves smoothly (servos are slow by comparison).
+FOLLOW_DETECT_EVERY = int(os.environ.get("COMPANION_FOLLOW_DETECT_EVERY", "3"))
+FOLLOW_DETECT_WIDTH = 160  # detection resolution (rect scaled back up)
+# Lite mode follow fps (only used if lite keeps the camera on — by
+# default lite disables face-follow entirely, see main.py --lite).
+FOLLOW_FPS_LITE = 3

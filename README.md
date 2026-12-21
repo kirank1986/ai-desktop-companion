@@ -141,7 +141,7 @@ listed by sellers). Treat them as budgeting estimates, not quotes.
 
 | # | Part | Qty | Est. price (₹) | Notes |
 |---|---|---|---|---|
-| 1 | Raspberry Pi Zero 2 W | 1 | 1,900 | The brain. Needs 2.54 mm GPIO header soldered (or buy WH version, ~₹2,300) |
+| 1 | Raspberry Pi Zero 2 W **WH version** (pre-soldered GPIO header) | 1 | 2,300 | The brain. **Buy the WH version — no soldering.** A plain Zero 2 W (~₹1,900) needs a header soldered on, so don't buy that one unless you can get the header fitted for you. |
 | 2 | microSD card 32 GB, Class 10 / A1 | 1 | 350 | OS + Vosk model + Piper voice |
 | 3 | SSD1306 OLED 128×64, 0.96", I2C | 1 | 250 | The face. 1.3" SH1106 variant ~₹350, needs a one-line driver change |
 | 4 | SG90 micro servo 9 g | 2 | 300 | Pan + tilt (~₹150 each) |
@@ -154,13 +154,68 @@ listed by sellers). Treat them as budgeting estimates, not quotes.
 | 11 | Micro-USB OTG adapter + USB hub (or USB-C hub) | 1 | 250 | Pi Zero has one micro-USB port |
 | 12 | Jumper wires, M2.5 standoffs, screws | 1 set | 200 | |
 | 13 | Small enclosure / 3D-printed shell | 1 | 300 | Or a 9 cm round base + head box from acrylic/foam board |
-| | **Total (with Pi Camera Module 3)** | | **~₹5,980** | |
-| | **Total (with USB webcam instead of Pi Camera)** | | **~₹5,480** | |
+| | **Total (with Pi Camera Module 3)** | | **~₹6,380** | |
+| | **Total (with USB webcam instead of Pi Camera)** | | **~₹5,880** | |
 
 Nothing here needs to be imported; all parts are commonly stocked by
 Indian Pi sellers (Robu, QuartzComponents, amzn.in sellers). The LLM
 itself costs ~₹50–150/month at casual use (see cost note above) — or ₹0
 on a free tier.
+
+## Assembly — wiring only, no soldering
+
+**Kiran does wiring only — no soldering, no complex assembly.** Every
+connection in this build is plug-in: Dupont jumper wires, JST / servo
+plugs, USB, and the CSI ribbon. Nothing needs a soldering iron.
+
+- **Pi:** buy the **Pi Zero 2 W WH** — the GPIO header comes
+  pre-soldered. Do not buy a bare Zero 2 W.
+- **OLED:** buy a module with a 4-pin JST/Dupont header already fitted
+  (most SSD1306 modules sold in India come with one). Plug the 4 wires
+  straight onto the Pi GPIO pins — no soldering.
+- **Servos:** SG90s come with a 3-pin female plug already fitted.
+  Plug it straight onto the header / Dupont wires.
+- **MAX98357A amp:** buy the ready-made module board (with header pins
+  fitted), not the bare IC. Plug in Dupont wires; speaker wires go to
+  its screw terminal (tighten with a small screwdriver, no solder).
+- **Button:** buy a tactile button on a small breakout board, or use a
+  Dupont wire to a push-button with pre-crimped leads.
+- **Camera:** CSI ribbon — lift the black tab, slide the ribbon in,
+  press the tab down. No tools.
+- **Mic / webcam:** USB — plug in via the OTG adapter/hub.
+- **Power:** USB-C cable — plug in.
+
+**What is NOT wiring-only (optional, skip it):** the HAT PCB in
+`pcb/` needs its header and SMD parts soldered (or ordered assembled
+from JLCPCB — see `pcb/README.md`). You do **not** need the HAT at
+all: the breadboard/Dupont wiring below works exactly the same, and
+that is the recommended build. Only order the HAT if you want a tidy
+board later, and order it **assembled** — do not solder it yourself.
+
+### Plug-in wiring table (cable colours / pin order)
+
+Use female-to-female Dupont wires. Plug each wire onto the Pi pin
+listed, then onto the module pin listed. Double-check colours before
+powering on — swapping 3V3 and GND is the one mistake that can kill
+a module.
+
+| Peripheral | Module pin (in order) | Wire colour* | Pi pin (BCM) |
+|---|---|---|---|
+| OLED SSD1306 | VCC, GND, SCL, SDA | red, black, yellow, green | 3V3 (pin 1), GND (pin 6), GPIO 3 (pin 5), GPIO 2 (pin 3) |
+| Pan servo SG90 | signal (orange), 5V (red), GND (brown) | orange, red, brown | GPIO 12 (pin 32), **servo 5V rail**, GND (pin 9) |
+| Tilt servo SG90 | signal (orange), 5V (red), GND (brown) | orange, red, brown | GPIO 13 (pin 33), **servo 5V rail**, GND (pin 9) |
+| Push button | one leg → GPIO, other leg → GND | any | GPIO 17 (pin 11), GND (pin 14) |
+| MAX98357A amp | VIN, GND, BCLK, LRCLK, DIN, SD | red, black, blue, white, green, yellow | 5V (pin 2), GND (pin 6), GPIO 18 (pin 12), GPIO 19 (pin 35), GPIO 21 (pin 40), GPIO 26 (pin 37) |
+| Speaker | OUT+ / OUT− screw terminal | red / black | to amp module only (not to the Pi) |
+| Camera Module 3 | CSI ribbon | — | CSI port (contacts facing the board) |
+| USB mic / webcam | USB plug | — | USB OTG port via adapter/hub |
+| Power | USB-C cable | — | Pi USB-C power port |
+
+\* Colours are the usual Dupont / servo lead colours — if your wires
+are different colours, follow the **pin names**, not the colours.
+Servo power: the red servo wires go to the **5V supply rail**
+(a small breadboard rail fed from the USB-C supply), **not** to the
+Pi's 5V GPIO pin. All grounds join together on that rail.
 
 ## Wiring
 
@@ -268,6 +323,8 @@ than the Camera Module, so the head box needs a bigger front cut-out.
 ```
 pi/
   main.py          state machine: wake -> listen -> think -> speak (+ face + head)
+                   --lite = voice-only (no camera), --preflight = startup checks
+  preflight.py     startup checks: Python/disk/RAM/models/I2C/camera/mic/LLM key
   brain.py         LLM brain (cloud / local / rule fallback) + conversation history
   face.py          OLED face renderer (hardware-independent core + SSD1306 driver)
   servos.py        pan-tilt driver (gpiozero hardware PWM, mock fallback)
@@ -277,7 +334,9 @@ pi/
                    webcam capture, Haar face detection, pan-tilt tracking
   config.py        all tunables in one place (incl. LLM mode, key env var)
 tools/
-  install.sh       Pi setup: apt packages, Python deps, I2C/I2S enable
+  install.sh       Pi setup: apt packages (incl. libgl1 for OpenCV), Python
+                   deps, I2C/I2S/camera enable, Vosk + Piper downloads,
+                   first-boot checklist. Fails fast on <2 GB free disk.
   render_face.py   render face expressions to PNGs (no hardware needed)
 tests/
   test_brain.py    LLM brain: history/follow-ups, fallback chain (mocked HTTP)
@@ -288,13 +347,87 @@ checks/
   check_*.py       one standalone check per module — see checks/README.md
                    (run `python3 checks/check_all.py [--mock]` on the Pi)
   check_all.py     runs every module check, prints a PASS/FAIL summary
-requirements.txt
+  check_smooth.py  smoothness report: per-stage latency, RAM, fps vs budget
 docs/
   esp32-v2-note.md sketch of a future ESP32-S3 split (not used in v1)
 ```
 
 Run on the Pi: `python3 pi/main.py`
 Run tests anywhere: `python3 -m pytest tests/ -v` (or `bash tests/run_tests.sh`)
+
+## Will it run smoothly? (Pi Zero 2 W — measured / estimated)
+
+Run `python3 checks/check_smooth.py` on the Pi for the live report
+(`--mock` on a host gives estimates, labelled as such).
+
+### Expected performance — full mode (camera on)
+
+| Stage | Expected on the Zero 2 W |
+|---|---|
+| Wake word ("hey chitty") | 0.2–0.5 s to trigger (Vosk model loaded once at start) |
+| STT (Vosk, streaming) | speech + 2 s silence — **not** a fixed 8 s any more |
+| LLM round-trip (cloud) | 1–3 s (network-bound, not CPU) |
+| TTS (Piper) | ~1 s for a short reply (max 220 tokens) |
+| **Total: end of speech → spoken reply** | **2–5 s** (budget 6 s) |
+| Face (OLED) | 10 fps, ~0.3 ms/frame render |
+| Face-follow | ~5 fps, Haar on a 160-wide downscale every 3rd frame; pauses during listen/speak |
+| RAM | **~300 MB total** — Python ~25 MB, Vosk ~50 MB, OpenCV ~120–180 MB, Picamera2 ~40 MB, Piper ~30 MB. Leaves ~200 MB headroom on 512 MB. |
+
+### Expected performance — lite mode (`python3 pi/main.py --lite`)
+
+| Stage | Expected |
+|---|---|
+| Total reply latency | Same 2–5 s (voice path unchanged) |
+| Face-follow | Off (camera + OpenCV not loaded) |
+| Face | 6 fps |
+| RAM | **~120 MB total** — no OpenCV, no Picamera2 |
+
+### What was optimised in the smoothness pass
+
+1. **Vosk model cached** — it used to be reloaded (~50 MB, ~1–2 s)
+   on *every* wake-word wait and *every* utterance. Now loaded once
+   and reused for the whole run.
+2. **Streaming STT** — it used to record a fixed 8 s, then transcribe.
+   Now it feeds audio to Vosk live and stops 2 s after you stop
+   talking. A 2 s question now takes ~4 s to hear, not 8 s.
+3. **Frame-skipping face-follow** — Haar detection every 3rd frame on
+   a 160-wide downscale (~25–50 ms) instead of every frame at 320×240
+   (~100–200 ms); the last face rect is reused in between.
+4. **History capped at 6 turns** (was 8) — smaller LLM payloads.
+5. **Whisper refused by default** — torch needs ~300+ MB RAM; it only
+   runs with `COMPANION_ALLOW_WHISPER=1`, otherwise Vosk is used.
+6. **OpenCV never loads in lite mode** — the biggest RAM hog
+   (~120–180 MB) simply isn't imported.
+7. **Watchdog + graceful degradation** — a crashed face-follow thread
+   restarts up to 3 times, then the robot goes voice-only; a dead
+   OLED / servo / mic / camera logs a clear error and the robot keeps
+   talking instead of exiting. 5 failed turns in a row stops the loop
+   with a "check the mic" message.
+8. **Preflight** — `python3 pi/main.py --preflight` (or
+   `pi/preflight.py`) checks Python, disk, RAM, models, I2C, camera,
+   mic tools and the LLM key *before* the main loop, and tells you
+   what's degraded instead of crashing halfway.
+
+### If it lags, turn things off in this order
+
+1. `python3 pi/main.py --lite` — biggest single win (drops ~180 MB).
+2. `COMPANION_FOLLOW_DETECT_EVERY=5` — even less detection work.
+3. Check power first: `python3 checks/check_power.py` — an
+   under-voltage supply (thin USB cable, weak charger) throttles the
+   CPU and looks exactly like "slow software". Use the official 5V 3A
+   supply.
+4. If the network is slow, the LLM round-trip dominates — the rules
+   fallback answers instantly, or run a local LLM on a PC (`local` mode).
+
+### What still cannot be verified without the Pi
+
+All host numbers above are estimates (the smooth check multiplies host
+timings by x8). Real values still to measure on hardware: Vosk model
+load time, actual Haar fps at 320×240, Piper TTS time for a real
+reply, `vcgencmd get_throttled` under servo+speaker load, and the
+true end-to-end latency in a real room. Run
+`python3 checks/check_smooth.py` (no `--mock`) on the Pi and compare
+with this table.
 
 ## Honest limitations
 
@@ -308,10 +441,12 @@ Run tests anywhere: `python3 -m pytest tests/ -v` (or `bash tests/run_tests.sh`)
   "local" mode, talking to the bigger machine over your LAN — it is not
   a Pi Zero workload.
 - **Latency:** expect **2–5 s** from end of speech to spoken reply in
-  cloud mode (STT ~1 s, LLM round-trip 1–3 s, Piper ~1 s). Whisper tiny
-  is more accurate than Vosk but too slow here (~10 s+ per utterance);
-  Vosk `small-en-in` is the default. Piper TTS is fast enough; the
-  `espeak` fallback sounds robotic.
+  cloud mode (STT: speech + 2 s silence, LLM round-trip 1–3 s, Piper
+  ~1 s). STT is streaming now — it used to record a fixed 8 s per
+  turn. Whisper tiny is more accurate than Vosk but too slow here
+  (~10 s+ per utterance) and is refused by default (torch needs
+  ~300 MB RAM); Vosk `small-en-in` is the default. Piper TTS is fast
+  enough; the `espeak` fallback sounds robotic.
 - **Wake-word:** Vosk keyword spotting works but is not as robust as
   Porcupine/openWakeWord — it can miss the phrase in noise and
   occasionally false-trigger on similar sounds. Push-to-talk is the

@@ -11,6 +11,9 @@ Face-follow pauses during listening/speaking so STT/TTS get the CPU
 (the Pi Zero 2 W can't do all three at once comfortably).
 
 Run on the Pi:  ``python3 pi/main.py``
+                ``python3 pi/main.py --lite``  (voice-only: no camera
+                face-follow, slower face — smoothest on the Zero 2 W)
+                ``python3 pi/main.py --no-camera`` (same, explicit)
 Host demo (no hardware — type instead of talking):
                 ``python3 pi/main.py --text-demo``
 """
@@ -18,6 +21,7 @@ Host demo (no hardware — type instead of talking):
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 import threading
 import time
@@ -30,6 +34,7 @@ try:
     from .servos import Head
     from .speech import (WakeWordListener, listen_once, speak,
                          wait_for_button_or_key)
+    from .preflight import run_preflight, print_report
 except ImportError:  # run as a script: python3 pi/main.py
     import config  # type: ignore
     from brain import Brain  # type: ignore
@@ -38,10 +43,16 @@ except ImportError:  # run as a script: python3 pi/main.py
     from servos import Head  # type: ignore
     from speech import (WakeWordListener, listen_once, speak,  # type: ignore
                         wait_for_button_or_key)
+    from preflight import run_preflight, print_report  # type: ignore
 
 
 class Companion:
-    def __init__(self):
+    def __init__(self, lite: bool = False, no_camera: bool = False):
+        self.lite = lite or config.LITE_MODE
+        # Lite mode: no face-follow (the biggest CPU/RAM hog — OpenCV
+        # alone is ~120-180 MB). Voice, face and servos keep working.
+        self.camera_enabled = config.CAMERA_ENABLED and not self.lite and not no_camera
+        self.face_fps = config.FACE_FPS_LITE if self.lite else config.FACE_FPS
         self.brain = Brain()
         self.face = OledFace()
         self.head = Head()
@@ -49,38 +60,68 @@ class Companion:
         self._stop = threading.Event()
         self._busy_talking = threading.Event()  # pauses face-follow
         self.state = "idle"
+        self._follow_restarts = 0
+        self._turn_failures = 0
 
     # -- face-follow thread -------------------------------------------------
     def _follow_loop(self) -> None:
-        if not config.CAMERA_ENABLED:
+        if not self.camera_enabled:
             return
-        try:
-            self.follower = FaceFollower(self.head, self.face)
-            backend = self.follower.start()
-            print(f"[follow] camera backend: {backend}")
-        except Exception as e:
-            print(f"[follow] disabled — camera failed: {e}")
-            self.follower = None
-            return
-        while not self._stop.is_set():
-            if self._busy_talking.is_set():
-                time.sleep(0.2)
-                continue
+        # Watchdog: if the follow thread dies (camera unplugged, OpenCV
+        # crash), restart it up to 3 times, then stay in voice-only mode
+        # instead of taking the whole robot down with it.
+        while not self._stop.is_set() and self._follow_restarts <= 3:
             try:
-                tracking = self.follower.step()
+                self.follower = FaceFollower(self.head, self.face)
+                backend = self.follower.start()
+                print(f"[follow] camera backend: {backend}")
             except Exception as e:
-                print(f"[follow] step failed: {e}")
-                time.sleep(0.5)
+                print(f"[follow] disabled — camera failed: {e}")
+                self.follower = None
+                return
+            try:
+                while not self._stop.is_set():
+                    if self._busy_talking.is_set():
+                        time.sleep(0.2)
+                        continue
+                    try:
+                        tracking = self.follower.step()
+                    except Exception as e:
+                        print(f"[follow] step failed: {e}")
+                        raise
+                    self.face.set_expression("following" if tracking else "idle")
+                    time.sleep(1.0 / config.FOLLOW_FPS)
+            except Exception as e:
+                print(f"[follow] crashed ({e}); restarting…")
+                self._follow_restarts += 1
+                try:
+                    self.follower.stop()
+                except Exception:
+                    pass
+                self.follower = None
+                time.sleep(1.0)
                 continue
-            self.face.set_expression("following" if tracking else "idle")
-            time.sleep(1.0 / config.FOLLOW_FPS)
-        self.follower.stop()
+            break
+        if self._follow_restarts > 3:
+            print("[follow] gave up after 3 restarts — voice-only mode.")
+        try:
+            if self.follower is not None:
+                self.follower.stop()
+        except Exception:
+            pass
 
     # -- face animation thread ----------------------------------------------
     def _face_loop(self) -> None:
         while not self._stop.is_set():
-            self.face.tick()
-            time.sleep(1.0 / config.FACE_FPS)
+            try:
+                self.face.tick()
+            except Exception as e:
+                # A dead OLED must not kill the voice loop: log once and
+                # keep going headless (the face just stops updating).
+                print(f"[face] tick failed ({e}); continuing headless.")
+                time.sleep(1.0)
+                continue
+            time.sleep(1.0 / self.face_fps)
 
     def _set_state(self, state: str) -> None:
         self.state = state
@@ -105,8 +146,13 @@ class Companion:
                 speak(reply)
             except RuntimeError as e:
                 print(f"[tts] could not speak ({e}); reply printed above.")
+                self._turn_failures += 1
             if len(reply) > 120:
-                self.head.nod(times=1)
+                try:
+                    self.head.nod(times=1)
+                except Exception as e:
+                    print(f"[servos] nod failed ({e}); ignoring.")
+            self._turn_failures = 0
             return reply
         finally:
             self._busy_talking.clear()
@@ -114,28 +160,57 @@ class Companion:
 
     # -- main loop ------------------------------------------------------------
     def run(self) -> None:
+        # Fail fast, with a clear message, instead of crashing halfway
+        # through the first conversation (missing model, no I2C, …).
+        report = run_preflight()
+        print_report(report)
+        if not report["can_run"]:
+            print("Chitty cannot start — fix the FATAL item(s) above.")
+            return
+        if report["degraded"]:
+            print("Running degraded — see above. Voice still works; "
+                  "missing modules are skipped, not fatal.")
+        if self.lite:
+            print("[mode] LITE — voice-only, no camera face-follow, "
+                  f"face at {self.face_fps} fps. Smoothest on the Zero 2 W.")
         print("Chitty is awake. Say 'hey chitty' or press the button.")
         print(f"Brain mode: {config.LLM_MODE} "
               f"(model {config.LLM_MODEL}, backend: {self.brain.last_backend})")
+        signal.signal(signal.SIGTERM, lambda *_: self._stop.set())
         threading.Thread(target=self._face_loop, daemon=True).start()
         threading.Thread(target=self._follow_loop, daemon=True).start()
-        wake = WakeWordListener()
         try:
-            while True:
+            wake = WakeWordListener()
+        except Exception as e:
+            print(f"[wake] listener unavailable ({e}) — button only.")
+            wake = None
+        try:
+            while not self._stop.is_set():
                 try:
-                    heard = wake.wait()
+                    heard = wake.wait() if wake is not None else False
                 except RuntimeError as e:
                     print(f"[wake] {e} — press the button instead.")
+                    heard = wait_for_button_or_key()
+                except Exception as e:
+                    print(f"[wake] unexpected error ({e}); button instead.")
                     heard = wait_for_button_or_key()
                 if not heard:
                     continue
                 self._set_state("listening")
-                self.head.center()
+                try:
+                    self.head.center()
+                except Exception as e:
+                    print(f"[servos] center failed ({e}); ignoring.")
                 try:
                     text = listen_once()
                 except RuntimeError as e:
                     print(f"[stt] {e}")
                     self._set_state("idle")
+                    self._turn_failures += 1
+                    if self._turn_failures >= 5:
+                        print("[stt] 5 turns failed in a row — check the "
+                              "mic (python3 checks/check_mic.py). Stopping.")
+                        break
                     continue
                 if not text:
                     print("[stt] heard nothing.")
@@ -147,10 +222,17 @@ class Companion:
             print("\nGoodbye — going to sleep.")
         finally:
             self._stop.set()
-            self.face.set_expression("sleeping")
-            self.face.tick()
-            self.head.center()
-            self.head.detach()
+            time.sleep(0.2)  # let the threads notice the stop flag
+            try:
+                self.face.set_expression("sleeping")
+                self.face.tick()
+            except Exception:
+                pass
+            try:
+                self.head.center()
+                self.head.detach()
+            except Exception:
+                pass
 
 
 def text_demo() -> None:
@@ -187,11 +269,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Desktop companion robot")
     parser.add_argument("--text-demo", action="store_true",
                         help="host demo: typed chat, PNG face frames")
+    parser.add_argument("--lite", "--low-power", dest="lite",
+                        action="store_true",
+                        help="voice-only: no camera face-follow, slower "
+                             "face — smoothest on the Pi Zero 2 W")
+    parser.add_argument("--no-camera", action="store_true",
+                        help="disable camera face-follow (voice + face only)")
+    parser.add_argument("--preflight", action="store_true",
+                        help="run the startup checks and exit")
     args = parser.parse_args(argv)
+    if args.preflight:
+        report = run_preflight()
+        print_report(report)
+        return 0 if report["can_run"] else 1
     if args.text_demo:
         text_demo()
         return 0
-    Companion().run()
+    Companion(lite=args.lite, no_camera=args.no_camera).run()
     return 0
 
 

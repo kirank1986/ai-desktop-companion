@@ -88,6 +88,9 @@ class FaceDetector:
     """Largest frontal face in a frame, or None. Lazy cv2 import."""
 
     def __init__(self, cascade=None):
+        # Injected cascade = test seam: its canned rects are already in
+        # full-frame coordinates, so downscaling must be skipped for it.
+        self._injected = cascade is not None
         if cascade is not None:
             self._cascade = cascade  # test seam: fake cascade
             return
@@ -104,20 +107,39 @@ class FaceDetector:
             raise RuntimeError(f"Haar cascade not found at {path}.")
 
     def detect(self, frame) -> tuple[int, int, int, int] | None:
-        """``frame`` is a BGR numpy array. Returns largest (x, y, w, h)."""
+        """``frame`` is a BGR numpy array. Returns largest (x, y, w, h).
+
+        Detection runs on a downscaled copy (``FOLLOW_DETECT_WIDTH``,
+        default 160 px wide) — Haar cost grows with pixels, so this is
+        ~4x cheaper than 320x240, and the rect is scaled back up.
+        """
         try:
             import cv2
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            h, w = frame.shape[:2]
+            if self._injected:
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                scale = 1.0
+            else:
+                scale = config.FOLLOW_DETECT_WIDTH / max(w, 1)
+                small = cv2.resize(frame, (config.FOLLOW_DETECT_WIDTH,
+                                            max(1, int(h * scale))))
+                gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
         except ImportError:
             # Host without OpenCV (tests use a fake cascade): plain
             # numpy grayscale is enough for the cascade stand-in.
             import numpy as np
             gray = np.mean(frame, axis=2).astype("uint8")
+            scale = 1.0
         faces = self._cascade.detectMultiScale(
-            gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40))
+            gray, scaleFactor=1.1, minNeighbors=5, minSize=(20, 20))
         if len(faces) == 0:
             return None
-        return max((tuple(map(int, f)) for f in faces), key=lambda f: f[2] * f[3])
+        x, y, fw, fh = max((tuple(map(int, f)) for f in faces),
+                           key=lambda f: f[2] * f[3])
+        if scale != 1.0:
+            inv = 1.0 / scale
+            return (int(x * inv), int(y * inv), int(fw * inv), int(fh * inv))
+        return (x, y, fw, fh)
 
 
 # ---------------------------------------------------------------------------
@@ -222,19 +244,37 @@ class FaceFollower:
         self.controller = FollowController()
         self.tracking = False  # True while a face is currently locked
         self.backend: str | None = None
+        # Frame-skipping: detection runs every FOLLOW_DETECT_EVERY frames;
+        # in between, the last face rect is reused so the head keeps
+        # moving smoothly without paying Haar cost on every frame.
+        self._frame_no = 0
+        self._last_rect: tuple[int, int, int, int] | None = None
+        self._last_seen_frame = -10 ** 9
 
     def start(self) -> str:
         self.backend = self.camera.open()
         return self.backend
 
     def step(self) -> bool:
-        """Capture, detect, move head + eyes. Returns True if tracking."""
+        """Capture, detect (every Nth frame), move head + eyes.
+
+        Returns True if tracking. Between detection frames the last
+        rect is reused for up to FOLLOW_DETECT_EVERY frames; after that
+        with no new detection the head holds (no wandering).
+        """
         frame = self.camera.read()
         if frame is None:
             self.tracking = False
             return False
-        rect = self.detector.detect(frame)
-        move = self.controller.update(rect)
+        self._frame_no += 1
+        if self._frame_no % config.FOLLOW_DETECT_EVERY == 1:
+            rect = self.detector.detect(frame)
+            if rect is not None:
+                self._last_rect = rect
+                self._last_seen_frame = self._frame_no
+            elif self._frame_no - self._last_seen_frame > config.FOLLOW_DETECT_EVERY:
+                self._last_rect = None
+        move = self.controller.update(self._last_rect)
         if move is None:
             self.tracking = False
             return False
