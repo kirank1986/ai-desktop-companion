@@ -123,7 +123,7 @@ def main() -> int:
     else:
         try:
             engine, path = _tts_synthesise(
-                "Hello! I am Chiku, your desktop companion.", out)
+                "Hello! I am Chitty, your desktop companion.", out)
             size = os.path.getsize(path) if os.path.isfile(path) else 0
             chk.sub(f"TTS synthesises a sentence ({engine})", size > 1000,
                     f"{path} ({size} bytes)")

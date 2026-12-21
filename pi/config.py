@@ -40,7 +40,7 @@ MAX_HISTORY_TURNS = int(os.environ.get("COMPANION_MAX_HISTORY_TURNS", "8"))
 # System prompt — the robot's personality. Short replies: it speaks them
 # aloud, so long answers are painful to listen to.
 SYSTEM_PROMPT = (
-    "You are Chiku, a small friendly desktop companion robot. "
+    "You are Chitty, a small friendly desktop companion robot. "
     "You speak in short, warm, plain sentences — usually one or two, "
     "never more than three — because your answers are spoken aloud. "
     "You live on a desk, you have blinking eyes on a small screen, "
@@ -51,7 +51,7 @@ SYSTEM_PROMPT = (
 # ---------------------------------------------------------------------------
 # Voice
 # ---------------------------------------------------------------------------
-WAKE_WORD = os.environ.get("COMPANION_WAKE_WORD", "hey robot")
+WAKE_WORD = os.environ.get("COMPANION_WAKE_WORD", "hey chitty")
 # STT engine: "vosk" (default, fast on Pi Zero) or "whisper" (tiny model,
 # more accurate but ~10s+ per utterance on this board).
 STT_ENGINE = os.environ.get("COMPANION_STT_ENGINE", "vosk")

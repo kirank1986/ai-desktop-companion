@@ -114,7 +114,7 @@ class Companion:
 
     # -- main loop ------------------------------------------------------------
     def run(self) -> None:
-        print("Chiku is awake. Say 'hey robot' or press the button.")
+        print("Chitty is awake. Say 'hey chitty' or press the button.")
         print(f"Brain mode: {config.LLM_MODE} "
               f"(model {config.LLM_MODEL}, backend: {self.brain.last_backend})")
         threading.Thread(target=self._face_loop, daemon=True).start()
@@ -179,7 +179,7 @@ def text_demo() -> None:
                             else "speaking")
         n += 1
         face.save(os.path.join(out, f"turn{n:02d}-{brain.last_backend}.png"))
-        print(f"chiku [{brain.last_backend}]> {reply}")
+        print(f"chitty [{brain.last_backend}]> {reply}")
     print(f"Saved {n} face frame(s) to {out}")
 
 

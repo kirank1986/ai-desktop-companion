@@ -25,7 +25,7 @@ no walking.
 ## Voice pipeline (real conversation, not keywords)
 
 ```
-  "Hey robot" ──► Vosk STT (offline) ──► LLM brain ──► Piper TTS (offline)
+  "Hey Chitty" ──► Vosk STT (offline) ──► LLM brain ──► Piper TTS (offline)
    (wake word)     on-device            cloud API by    on-device
   or push-button                       default *       (espeak fallback)
                                        see "Brain modes"
@@ -120,7 +120,7 @@ dependency on it.
 | Head | 2× SG90 micro servos, pan + tilt (see "Why two servos" below) |
 | Voice | USB mic (or I2S mic), 3 W mini speaker via MAX98357A I2S amp |
 | Vision | Pi Camera Module 3 (CSI) — face-follow is a working v1 module; any UVC USB webcam works as fallback |
-| Input | Wake word ("hey robot") or push-to-talk button |
+| Input | Wake word ("hey chitty") or push-to-talk button |
 | Network | Wi-Fi on board. Hearing/speaking work offline; the default LLM brain needs internet. |
 
 ### Why two servos (pan + tilt), not one
@@ -256,7 +256,7 @@ than the Camera Module, so the head box needs a bigger front cut-out.
 6. **Mount the head.** OLED in the front of the head box, camera above
    or below it, speaker inside the base (facing out/down).
 7. **Wire audio + button.** I2S amp, USB mic, push-to-talk button.
-8. **First run.** `python3 pi/main.py` — say "hey robot, what time is
+8. **First run.** `python3 pi/main.py` — say "hey chitty, what time is
    it", hear it answer, watch the eyes react.
 9. **Face-follow check.** With the camera attached, run
    `python3 pi/camera_follow.py --test` — move your face side to side

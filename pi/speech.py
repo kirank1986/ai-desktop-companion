@@ -5,7 +5,7 @@ without a mic or models still works; the functions raise a clear
 ``RuntimeError`` only when actually called without their backend):
 
 * Wake-word: Vosk keyword spotting on the live mic stream, listening
-  for ``config.WAKE_WORD`` ("hey robot"). Lightweight enough for the
+  for ``config.WAKE_WORD`` ("hey chitty"). Lightweight enough for the
   Pi Zero 2 W, but less robust than Porcupine/openWakeWord in noise —
   see README limitations. Push-to-talk (GPIO button, or Enter on a
   host) is the reliable path and always works.
@@ -226,7 +226,7 @@ def speak(text: str) -> str:
 if __name__ == "__main__":
     import argparse
     p = argparse.ArgumentParser(description="Voice pipeline self-test")
-    p.add_argument("--say", default="Hello! I am Chiku, your desktop companion.",
+    p.add_argument("--say", default="Hello! I am Chitty, your desktop companion.",
                    help="text to speak")
     p.add_argument("--wake-test", action="store_true",
                    help="listen for the wake word once")

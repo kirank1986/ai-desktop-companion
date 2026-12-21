@@ -65,13 +65,13 @@ def rule_reply(text: str, now: datetime | None = None) -> str | None:
     if t in ("hello", "hi", "hey", "hello there", "hi there") or t.startswith(("hello ", "hi ")):
         return "Hello! Good to see you. What would you like to talk about?"
     if "your name" in t or "who are you" in t:
-        return ("I'm Chiku, your little desktop companion. I can chat, "
+        return ("I'm Chitty, your little desktop companion. I can chat, "
                 "tell you the time, or tell you a joke.")
     if "thank" in t:
         return "You're welcome!"
     if "help" in t or "what can you do" in t:
         return ("I can chat with you, tell you the time and date, or tell "
-                "you a joke. Just say 'hey robot' and talk to me.")
+                "you a joke. Just say 'hey chitty' and talk to me.")
     return None
 
 
