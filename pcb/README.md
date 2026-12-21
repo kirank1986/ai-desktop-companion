@@ -12,6 +12,11 @@ for the OLED, servos, I2S amp, button, LEDs and expansion.
 > exact files. The schematic and PCB were rebuilt properly in KiCad 8
 > from real library footprints (the earlier hand-authored draft is
 > superseded — see "What changed from the draft" below).
+>
+> **Silkscreen revision, 2026-12-21:** every reference designator is
+> now 1.27 mm tall and readable, J1's label is on the top silkscreen,
+> and `pcb-layout.pdf` is a 3-page, board-filling print (see "Layout
+> diagram" below). ERC/DRC still 0 after the change.
 
 ## Files in this folder
 
@@ -22,7 +27,7 @@ for the OLED, servos, I2S amp, button, LEDs and expansion.
 | `companion-robot-hat.kicad_pcb` | PCB layout, rebuilt in KiCad 8 from real library footprints |
 | `sym-lib-table` | Symbol library table (Device / Connector / Connector_Generic / Switch) |
 | `schematic.pdf` | Human-readable schematic (exported from the final schematic) |
-| `pcb-layout.pdf` | Human-readable PCB layout (F.Cu, B.Cu, silk, edge cuts) |
+| `pcb-layout.pdf` | Human-readable PCB layout, 3 pages, board fills each page (80 × 40 mm sheet): p.1 top copper + silkscreen + fab, p.2 silkscreen-only label map (black & white — read this to find parts), p.3 bottom copper + silkscreen, mirrored. Not in the GitHub repo (binary) — it lives in this folder only. |
 | `companion-robot-hat.net` | KiCad netlist exported from the final schematic |
 | `netlist.csv` | Net → ref → pin, one row per connection (the source of truth) |
 | `gerbers/` | Gerbers + drill file + Gerber job file, ready to upload to JLCPCB |
@@ -34,6 +39,88 @@ Build scripts (kept outside this folder, in
 from `netlist.csv`), `build_schematic.py` (builds the schematic),
 `fill_zones.py`, `stitch_islands.py`, `strip_zones.py`. Routing was done
 with Freerouting 2.6.0 (Java 25).
+
+## Layout diagram — where everything is (top view)
+
+Looking at the board from the top, Pi header at the top edge, USB-C
+at the bottom left. Every part is labelled on the silkscreen in
+`pcb-layout.pdf` (page 2 is the clean label map — use that to find
+things; page 1 is the same view with the copper pours, page 3 is the
+underside).
+
+```
+top edge (y=0) ─────────────────────────────────────────────
+  MH1 ○        J1 — 40-pin Pi header (2 rows of 20)      ○ MH2
+               label "J1" printed above the header
+  ── R1 R2 (I2C pull-ups, DNP) ── D2 (TVS) ── R3 C5 ── SW1 (button)
+  J6 OLED ── J7 amp ── J4 pan servo ── J5 tilt servo
+  J9 spare GPIO (long 10-pin row, left-to-middle)
+  J2 USB-C ── R7 ── C2 ── C1A/C1B (servo bulk caps) ── F1 (fuse)
+  MH3 ○        J10 I2C exp ── R8 ── JP1 ── R6 ── J8 speaker ── J3 servo pwr
+               LED1 green (top) / LED2 blue (bottom), right edge
+  ── C4 (100 µF) ── R5 (LED2 resistor) ── R4 (LED1 resistor)
+bottom edge (y=30) ─────────────────────────────────────────
+  MH3 is bottom-left, MH4 bottom-right; J3/J8 are the two JST-XH
+  sockets along the bottom edge; JP2 (0R link) sits near F1.
+```
+
+In words, by area:
+
+- **Top edge:** the 40-pin socket **J1** runs almost the whole width
+  (its label is printed in the free strip above it). **MH1/MH2** are
+  the mounting holes in the top corners.
+- **Top-middle:** **J6** (OLED, 4-pin, far left), **J7** (amp, 6-pin),
+  **J4** (pan servo) and **J5** (tilt servo) in a row; **R1/R2** (the
+  DNP I2C pull-ups) and **D2** (TVS) sit just above them; **R3/C5**
+  and the **SW1** push-button are at the top right.
+- **Middle:** **J9** (spare GPIO, 10-pin row, left), **J2** (USB-C,
+  bottom left), **C1A/C1B** (the two big 1210 servo caps, centre),
+  **F1** (polyfuse, centre-right), **C2/C3** (100 nF decoupling).
+- **Bottom edge:** **J10** (I2C expansion, 4-pin), **J8** (speaker,
+  JST-XH) and **J3** (servo power in, JST-XH) along the bottom;
+  **JP1** (servo source jumper) and **JP2** (0R link) near the fuse;
+  **C4** (100 µF) and **R4/R5** (LED resistors) at the bottom right.
+- **Right edge:** **LED1** (green, power) above **LED2** (blue,
+  listening), with **MH4** in the bottom-right corner.
+- **Bottom-left corner:** **MH3** mounting hole, next to the USB-C.
+
+## Silkscreen revision (2026-12-21) — what was wrong, what changed
+
+The first `pcb-layout.pdf` showed only copper: the board was printed
+tiny on an A4 sheet, the reference texts were 1.0 mm, two of them
+(**MH1/MH2**) sat outside the board edge and were clipped, and
+**J1's** reference was on the *bottom* silkscreen (with its mirror
+flag still set, so it printed upside-down) — invisible from the top.
+That is why the layout looked like it had no naming at all. The
+names were in the board file all along; the print hid them.
+
+Fixed in this revision (ERC/DRC re-run, still 0/0; Gerbers
+re-exported from the fixed files):
+
+- All reference designators enlarged to **1.27 mm** tall, 0.20 mm
+  stroke, and moved off pads wherever the board allows: J1, MH1,
+  MH2, MH4, LED1, LED2, C1A, C1B, C2, C3, C4, C5, D2, F1, J2, J7,
+  J8, J10, JP2, R1, R2, R3, R7, R8, SW1 (28 references repositioned
+  or re-layered; the rest only grew).
+- **J1** moved to the top silkscreen (F.SilkS), printed in the free
+  strip above the header, mirror flag cleared — it now reads
+  upright from the top.
+- **MH1/MH2** moved inside the board edge (vertical, beside their
+  holes); **MH4** moved to the bottom edge.
+- **F.Fab value texts** that sat outside the board (J2 "USB-C 5V IN",
+  J3 "SERVO PWR IN", J8 "SPEAKER", LED1/LED2 values) pulled back
+  inside the board.
+- `pcb-layout.pdf` re-exported on a custom **80 × 40 mm** sheet so
+  the 65 × 30 mm board fills the page instead of sitting tiny on A4:
+  p.1 top copper + silk + fab, p.2 silk-only label map, p.3 bottom
+  (mirrored).
+
+One remaining graze, accepted: **LED2's** label sits in the 1.16 mm
+gap between R4's pad and LED2's own pad, so its left edge touches
+R4's pad by ~0.16 mm and the fab clips a sliver of one letter. The
+label stays readable; fixing it properly would need moving parts,
+not just text. Every other reference is clear of pads, no two
+references overlap, and no label sits outside the board.
 
 ## Board
 
@@ -365,10 +452,11 @@ Assembler steps:
 
 Remaining warnings (accepted, not errors): the project's DRC rules
 ignore the three silkscreen rules (`silk_overlap`,
-`silk_over_copper`, `silk_edge_clearance`) — on a board this dense the
-reference texts overlap the silk outlines in places, and a few silk
-segments sit 0.01 mm over the board edge. The fab clips silkscreen at
-the solder mask and the board edge; it does not affect function.
+`silk_over_copper`, `silk_edge_clearance`) — on a board this dense a
+few reference texts still graze a pad edge (see "Silkscreen revision"
+above — only LED2's label is affected, by ~0.16 mm). The fab clips
+silkscreen at the solder mask and the board edge; it does not affect
+function.
 
 ## v1.1 ideas (not in this revision)
 
