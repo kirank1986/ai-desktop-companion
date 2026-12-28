@@ -31,23 +31,61 @@ Full pin table, build order and troubleshooting: [`docs/esp32/WIRING.md`](docs/e
 Full redesign (gains, losses, power budget): [`docs/esp32/REDESIGN.md`](docs/esp32/REDESIGN.md).
 Firmware plan: [`docs/esp32/CODE-PLAN.md`](docs/esp32/CODE-PLAN.md).
 
-## Voice pipeline (real conversation, not keywords)
+## Backend — XiaoZhi AI (xiaozhi.me)
+
+Chitty's backend is **XiaoZhi AI** — open-source ESP32 firmware
+([78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32), MIT, v2.6.1)
+plus the cloud agent platform at [xiaozhi.me](https://xiaozhi.me).
+The device does wake-word detection, audio capture, echo
+cancellation and Opus coding; the XiaoZhi cloud does ASR, LLM and
+TTS. Full plan: [`docs/xiaozhi/BACKEND-PLAN.md`](docs/xiaozhi/BACKEND-PLAN.md).
+Hybrid integration (Hey Chitti wake model + XiaoZhi backend):
+[`docs/xiaozhi/HYBRID-INTEGRATION.md`](docs/xiaozhi/HYBRID-INTEGRATION.md).
+Step-by-step: [`docs/xiaozhi/SETUP-CHECKLIST.md`](docs/xiaozhi/SETUP-CHECKLIST.md).
 
 ```
-"Hey Chitty" ──► Groq Whisper STT ──► Groq LLM ──► OpenAI TTS ──► speaker
- (wake word)      (cloud)            (cloud)       (cloud)
+"Hey Chitti" ──► XiaoZhi firmware ──► xiaozhi.me cloud ──► speaker
+ (wake word)      (mic, AEC, Opus)     (ASR → LLM → TTS)
 ```
+
+- **Account already created (2026-12-28):** xiaozhi.me Console, signed
+  in with Google as embeddedkk@gmail.com. **GitHub verification done**
+  (kirank1986) — advanced models unlocked: Qwen 3.6, DeepSeek V4,
+  DouBao Pro, plus XiaoZhi Lite; 100 devices. No device bound yet.
+- **Marathi supported:** XiaoZhi v2.5.0+ supports Marathi (mr-IN) —
+  set the language in the Console and pick a Marathi-capable voice.
+  Wake phrase stays "Hey Chitti".
+- **Phase 1 first:** rewire to XiaoZhi's `bread-compact-wifi-128x64`
+  pins (mic GPIO 4/5/6, amp GPIO 7/15/16, OLED GPIO 41/42, servos
+  move to GPIO 10/11), flash the prebuilt v2.6.1 firmware, bind with
+  the spoken 6-digit code. **Do not flash it onto the old speaker
+  wiring** — the pin maps collide (see HYBRID-INTEGRATION.md §2).
+- **Phase 2 (hybrid):** swap the stock wake engine for the
+  microWakeWord "Hey Chitti" model in `models/` (see Wake word below).
+  XiaoZhi needs ESP-IDF 6.0.1+ / release/v6.1 for a source build —
+  the speaker baseline is on IDF 5.4, so a new toolchain is needed
+  for Phase 2 (not for Phase 1 prebuilt firmware).
+- **Wi-Fi and cloud are required on every turn.** There is no offline
+  mode: if Wi-Fi drops, Chitty goes silent except for the OLED face.
+  Voice is sent to the XiaoZhi cloud (tenclass).
+
+The earlier direct pipeline (INMP441 → Groq Whisper → Groq LLM →
+OpenAI TTS, in the ESP32 smart-speaker project) is the fallback /
+baseline design, not Chitty's backend. Chitty uses XiaoZhi.
+
+## Voice pipeline (real conversation, not keywords)
 
 - **Wi-Fi and cloud are required on every turn.** The ESP32-S3 cannot run
   Whisper or an offline TTS voice on-chip, so there is no offline mode:
-  if Wi-Fi drops, Chitty goes silent except for the OLED face. Raw mic
-  audio is sent to Groq for transcription.
+  if Wi-Fi drops, Chitty goes silent except for the OLED face. Voice
+  is sent to the XiaoZhi cloud for ASR/LLM/TTS.
 - The brain keeps **conversation history** (last 4 turns), so follow-ups
   work: *"What's the weather in Hyderabad?" → "What about tomorrow?"*
 - Answers are generated fresh each time, not picked from a script.
-- Chitty's personality lives in the LLM system prompt — see
-  [`docs/esp32/CODE-PLAN.md`](docs/esp32/CODE-PLAN.md) §3. Keep answers
-  short enough to speak aloud (max ~256 tokens).
+- Chitty's personality lives in the agent settings in the XiaoZhi
+  Console (Role / Personality) — see
+  [`docs/xiaozhi/BACKEND-PLAN.md`](docs/xiaozhi/BACKEND-PLAN.md) §3.
+  Keep answers short enough to speak aloud.
 - **No push button, no PTT.** Wake-word only. There is no mute button
   in v1 either.
 
