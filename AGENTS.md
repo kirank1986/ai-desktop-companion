@@ -1,64 +1,59 @@
-# AGENTS.md — Chitty, desktop companion AI robot
+# AGENTS.md — Chitty on ESP32-S3
 
-Read this before changing anything in this repo. It is the project contract
-for any coding agent (OpenCode, Claude Code, Muse, etc.) working here.
+Project contract for coding agents working in this repo.
+Chitty is an ESP32-S3 desktop companion robot. **There is no Raspberry Pi
+in this project any more** — the Pi version was removed on 2026-12-28.
+Do not re-add Pi code, Pi HAT files, or Python Pi code to this repo.
 
-## What Chitty is
-- Compact desk robot, about 10 x 10 x 10 cm, no wheels. Head pan/tilt with
-  2x SG90 servos; OLED face; camera is a later add-on, NOT in v1.
-- Brain: Raspberry Pi Zero 2 W (quad-core 1 GHz, 512 MB RAM). Do NOT switch
-  to a Pi 5 or any other board — the owner stays with the Pi Zero 2 W.
-- Real voice AI, in conversation — not pre-recorded replies:
-  wake word "Hey Chitty" → Vosk STT (offline) → Groq LLM (default, free
-  tier, ~0.5 s reply; Gemini as fallback) → Piper TTS (offline).
-  Audio never leaves the Pi; only transcribed text goes to the LLM.
-- Face: SSD1306 OLED 0.96", 128x64, I2C — blinking eyes, listening /
-  speaking / happy expressions.
-- Sound: MAX98357 I2S amp + 28 mm 3 W 4 ohm speaker, USB desktop mic.
+## Board and stack
 
-## Hard rules
-- **Breadboard first.** Build and test the Pi Zero 2 W, OLED, servos,
-  MAX98357 amp, mic and voice pipeline on a breadboard. Order the HAT PCB
-  only after "Hey Chitty" works reliably. Do not order the PCB, the
-  Pi Camera Module 3, or any hardware on the owner's behalf.
-- **v1 has no camera.** Camera is off by default (lite mode on). Keep the
-  camera code as a later add-on only; do not enable it in v1, do not add it
-  to the v1 shopping list or build.
-- **Wiring only, no soldering.** The owner assembles by wiring only.
-  Peripherals must be header / JST / screw-terminal plug-in. Never propose
-  a change that requires the owner to solder.
-- **Lite mode on the Pi Zero 2 W.** Full mode uses ~300 MB RAM, lite /
-  voice-only mode ~120 MB. Prefer streaming Vosk STT and cached models.
-  Whisper is refused by default — do not re-enable it without asking.
-- **No lag is the goal.** Keep the voice path fast; do not add heavy
-  models, blocking calls, or features that slow wake-word → reply.
-- **Never commit secrets.** No API keys, Groq/Gemini keys, SIM profiles,
-  or personal data in the repo. Use env vars / local config files that are
-  gitignored.
-- **Keep the owner in the loop on hardware changes.** Do not change the
-  HAT PCB, pin assignments, or wiring without flagging it clearly — the
-  owner does not know KiCad and wants the final PCB, not a draft.
+- **Board only:** ESP32-S3 DevKitC-1 N16R8 (16 MB flash, 8 MB PSRAM).
+- **Language/framework only:** C, ESP-IDF v5.4. No Python firmware, no Linux.
+- **Firmware lives in:** `firmware/` (ESP-IDF project; see `docs/esp32/CODE-PLAN.md`).
+  It is not in the repo yet — the code plan is the first step; do not claim
+  firmware exists until it is actually committed there.
+- **Wake word:** "Hey Chitty" via microWakeWord, model in `models/hey_chitti.tflite`
+  + `models/hey_chitti.json` (cutoff 0.85). microWakeWord replaces WakeNet;
+  it does not plug into it. Until the model is integrated, the speaker
+  baseline wakes on the placeholder "Hi ESP" — keep that labelled clearly
+  in the boot log and never claim "Hey Chitti" works before it is tested
+  on the board.
+- **Voice pipeline:** INMP441 mic → Groq Whisper STT → Groq LLM
+  (llama-3.3-70b-versatile, 4-turn history, ~256 max tokens) → OpenAI TTS
+  (tts-1) → MAX98357A amp. Cloud on every turn; no offline STT/TTS.
+- **Interaction:** wake-word only. **No push button, no PTT, no mute button.**
+- **Face:** OLED SSD1306 128×64, I2C GPIO8/9 (verify on first build).
+- **Head:** SG90 servos, pan GPIO4 / tilt GPIO5, LEDC PWM 50 Hz.
+  Angle limits in code: pan 30–150°, tilt 45–135°. Slew-rate-limit moves.
+- **State machine:** one function changes state and updates LED + face +
+  head together, so they can never disagree. Face/head updates must never
+  block the audio path.
 
-## Code and tests
-- Python, pytest. Run the full test suite and the per-module check scripts
-  before finishing any change; do not report a change as done until tests
-  pass. Real-hardware verification is still pending — mock-mode passes do
-  not prove the hardware works; say so when that is the case.
-- Keep changes small, focused, and backwards-compatible with the v1
-  breadboard build. Do not reformat unrelated code.
-- Use the `plan` agent (read-only) to explore first when a task is unclear;
-  use `build` only for the agreed change, and review its diff before
-  committing or pushing.
+## Pins — do not use
 
-## Costs / shopping (reference only — never order)
-- v1 breadboard build without camera: about ₹5,900. With Camera Module 3
-  (about ₹3,299) + CSI cable: about ₹9,250. HAT build: about ₹9,700 plus
-  assembly; HAT PCB about ₹576 each.
-- Pi Zero 2 W WH target price: up to about ₹2,700. Do not pay ₹5,000+ for
-  a Zero 2 W.
+- GPIO26–32: flash/PSRAM bus, not on the header. GPIO33–37: octal PSRAM.
+- GPIO0/3/45/46: strapping pins. GPIO43/44: UART0.
+- GPIO19/20 are the amp's I2S lines: native USB is disabled while the amp
+  is connected — **flash and monitor only via the UART USB port**.
 
-## Repo layout
-- Pi code, OLED face, camera-follow (later), tests, HAT PCB files
-  (`pcb/gerbers/`), 3D-printable housing (OpenSCAD, PLA, 100 x 100 x 109 mm),
-  and `SHOPPING_LIST.md`. Binary files (schematic/layout PDFs, STLs) are
-  not pushed — they stay local.
+## Rules
+
+- **Breadboard first.** No new PCB until the breadboard build works reliably.
+  The Pi HAT PCB is dead — do not order it, do not reference it as a design.
+- **v1 has no camera.** Do not add camera code or face-follow.
+- **No secrets in the repo, ever.** Wi-Fi SSID/password, Groq and OpenAI keys
+  go in menuconfig / `sdkconfig` only — `sdkconfig` is gitignored. Never paste
+  a key into source, docs, or a commit message.
+- **No prices invented.** Only quote prices already on record in
+  `SHOPPING_LIST.md` / `docs/esp32/REDESIGN.md`; mark estimates as estimates.
+- **No hardware claims without a run.** Do not claim a build, a flash, a
+  conversation, or a wake-word detection happened until it actually did,
+  on the real board, with the log to show for it.
+- **Verify before finishing:** `idf.py build` with zero warnings, plus
+  `tools/preflight.sh` and the host tests in `firmware/tools/` when they
+  exist. Report the exact binary size and the test result.
+- **Keep the speaker baseline readable.** Face (`face.c`) and servo
+  (`servo.c`) code goes in separate modules; do not rewrite the
+  STT/LLM/TTS flow to add them.
+- **One mic, no sound localisation.** Do not promise "look toward sound" —
+  a single INMP441 cannot tell left from right.

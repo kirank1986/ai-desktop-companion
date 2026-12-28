@@ -1,3 +1,10 @@
+> **ESP32-S3 note (2026-12-28):** this housing was designed for the Raspberry Pi
+> version of Chitty (Pi Zero 2 W + HAT in the base, camera hole in the head).
+> Chitty is now ESP32-S3 based. The 100 x 100 x 109 mm shape is reused, but the
+> base interior needs a new ESP32 mount plate before printing — it has not
+> been designed yet — and the camera hole is unused in v1 (no camera).
+> Do not print the base as-is expecting the ESP32 board to fit the Pi posts.
+
 # Chitty — Housing / Enclosure
 
 A compact, 3D-printable housing for the desktop companion robot. Two
